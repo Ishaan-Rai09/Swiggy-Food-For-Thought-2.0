@@ -4,25 +4,25 @@ import { mkdirSync } from "node:fs";
 const BASE = "http://localhost:3000";
 const routes = [
   "/",
-  "/organiser/dashboard",
-  "/organiser/events",
-  "/organiser/events/new",
-  "/organiser/events/evt-hackathon-2026",
-  "/organiser/check-in",
-  "/organiser/bookings",
-  "/organiser/analytics",
-  "/organiser/settings",
-  "/student/home",
-  "/student/check-in",
-  "/student/offers",
-  "/student/orders",
-  "/restaurant/dashboard",
-  "/restaurant/orders",
-  "/restaurant/capacity",
-  "/restaurant/offers",
-  "/restaurant/kitchen",
-  "/restaurant/pickups",
-  "/restaurant/earnings",
+  "/demo/organiser/dashboard",
+  "/demo/organiser/events",
+  "/demo/organiser/events/new",
+  "/demo/organiser/events/evt-hackathon-2026",
+  "/demo/organiser/check-in",
+  "/demo/organiser/bookings",
+  "/demo/organiser/analytics",
+  "/demo/organiser/settings",
+  "/demo/student/home",
+  "/demo/student/check-in",
+  "/demo/student/offers",
+  "/demo/student/orders",
+  "/demo/restaurant/dashboard",
+  "/demo/restaurant/orders",
+  "/demo/restaurant/capacity",
+  "/demo/restaurant/offers",
+  "/demo/restaurant/kitchen",
+  "/demo/restaurant/pickups",
+  "/demo/restaurant/earnings",
 ];
 
 mkdirSync("screenshots", { recursive: true });
@@ -59,7 +59,7 @@ for (const width of [360, 390, 414]) {
       fails++;
       console.log(`FAIL ${width}px ${route}`, JSON.stringify(m));
     }
-    if (width === 390 && route.startsWith("/student")) {
+    if (width === 390 && route.startsWith("/demo/student")) {
       if (!m.bottomNav) {
         fails++;
         console.log(`FAIL ${width}px ${route} missing bottom nav`);
@@ -70,16 +70,16 @@ for (const width of [360, 390, 414]) {
 
 // Capture key mobile screens for review
 await page.setViewportSize({ width: 390, height: 844 });
-await page.goto(BASE + "/organiser/check-in", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/check-in", { waitUntil: "networkidle" });
 await page.waitForTimeout(400);
 await page.screenshot({ path: "screenshots/mobile-checkin.png", fullPage: false });
 await page.click("button[aria-label='Open menu']");
 await page.waitForTimeout(300);
 await page.screenshot({ path: "screenshots/mobile-drawer.png", fullPage: false });
-await page.goto(BASE + "/restaurant/capacity", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/restaurant/capacity", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
 await page.screenshot({ path: "screenshots/mobile-capacity.png", fullPage: true });
-await page.goto(BASE + "/student/check-in", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/student/check-in", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
 await page.screenshot({ path: "screenshots/mobile-student-checkin.png", fullPage: true });
 

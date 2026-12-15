@@ -32,25 +32,25 @@ page.on("pageerror", (err) => consoleErrors.push(`${page.url()} :: PAGEERROR ${e
 const routes = [
   "/",
   "/offline",
-  "/organiser/dashboard",
-  "/organiser/events",
-  "/organiser/events/new",
-  "/organiser/events/evt-hackathon-2026",
-  "/organiser/check-in",
-  "/organiser/bookings",
-  "/organiser/analytics",
-  "/organiser/settings",
-  "/student/home",
-  "/student/check-in",
-  "/student/offers",
-  "/student/orders",
-  "/restaurant/dashboard",
-  "/restaurant/orders",
-  "/restaurant/capacity",
-  "/restaurant/offers",
-  "/restaurant/kitchen",
-  "/restaurant/pickups",
-  "/restaurant/earnings",
+  "/demo/organiser/dashboard",
+  "/demo/organiser/events",
+  "/demo/organiser/events/new",
+  "/demo/organiser/events/evt-hackathon-2026",
+  "/demo/organiser/check-in",
+  "/demo/organiser/bookings",
+  "/demo/organiser/analytics",
+  "/demo/organiser/settings",
+  "/demo/student/home",
+  "/demo/student/check-in",
+  "/demo/student/offers",
+  "/demo/student/orders",
+  "/demo/restaurant/dashboard",
+  "/demo/restaurant/orders",
+  "/demo/restaurant/capacity",
+  "/demo/restaurant/offers",
+  "/demo/restaurant/kitchen",
+  "/demo/restaurant/pickups",
+  "/demo/restaurant/earnings",
 ];
 
 // 1. All routes load without console/page errors
@@ -69,7 +69,7 @@ ok("landing explains the product", landing.includes("Order the right number of m
 ok("landing has honest economics note", landing.includes("FlexiFest is not always cheaper"));
 
 // 3. Dashboard opening numbers (100 / 80 / 60 / 20, 6200 vs 8000)
-await page.goto(BASE + "/organiser/dashboard", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/dashboard", { waitUntil: "networkidle" });
 await page.waitForSelector("text=Good morning, Event Organiser");
 const dash = await page.locator("body").innerText();
 ok("dashboard greeting", dash.includes("Good morning, Event Organiser"));
@@ -82,7 +82,7 @@ ok("forecast predicts 68 from 80 confirmations", opening.events[0].forecast.pred
 ok("forecast recommends 60 + 20", opening.events[0].forecast.recommendedGuaranteed === 60 && opening.events[0].forecast.recommendedFlexible === 20);
 
 // 4. Student check-in flow (student role)
-await page.goto(BASE + "/student/check-in", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/student/check-in", { waitUntil: "networkidle" });
 await page.waitForSelector("text=Show this QR at the check-in desk");
 await page.click("text=Demo fallback: simulate scanning the event QR");
 await page.waitForSelector("text=Event QR detected");
@@ -100,7 +100,7 @@ ok("student ticket page shows token", /pickup token/i.test(await page.locator("b
 
 // 5. Reset, then organiser check-in simulation to 68
 await reset(page);
-await page.goto(BASE + "/organiser/check-in", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/check-in", { waitUntil: "networkidle" });
 await page.click("button:has-text('Simulate gate check-ins')");
 await page.waitForTimeout(500);
 const afterSim = await getState(page);
@@ -119,7 +119,7 @@ ok("duplicate QR scan is blocked", true);
 await page.keyboard.press("Escape");
 
 // 6. Lock 68
-await page.goto(BASE + "/organiser/events/evt-hackathon-2026?lock=1", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/events/evt-hackathon-2026?lock=1", { waitUntil: "networkidle" });
 await page.waitForSelector("text=Final meal quantity");
 const qtyValue = await page.locator("input[type=number]").first().inputValue();
 ok("lock panel defaults to demand 68", qtyValue === "68", `value=${qtyValue}`);
@@ -135,7 +135,7 @@ await page.reload({ waitUntil: "networkidle" });
 ok("lock persists after refresh", (await page.locator("body").innerText()).includes("Final order sent to kitchen"));
 
 // 7. Restaurant receives and accepts
-await page.goto(BASE + "/restaurant/dashboard", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/restaurant/dashboard", { waitUntil: "networkidle" });
 await page.waitForSelector("text=Final order received");
 const restText = await page.locator("body").innerText();
 ok("restaurant sees 60 + 8 = 68", restText.includes("60 guaranteed + 8 additional = 68 meals"));
@@ -145,7 +145,7 @@ const afterAck = await getState(page);
 ok("restaurant acceptance stored", afterAck.events.find((e) => e.id === "evt-hackathon-2026").restaurantAck === "accepted");
 
 // 8. Capacity release: 12 slots at ₹80
-await page.goto(BASE + "/restaurant/capacity", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/restaurant/capacity", { waitUntil: "networkidle" });
 await page.waitForSelector("text=Offer unused slots to campus students");
 await page.waitForTimeout(600);
 const capText = await page.locator("body").innerText();
@@ -160,17 +160,17 @@ const stagedOffer = staged.offers.find((o) => o.eventId === "evt-hackathon-2026"
 ok("offer staged as pending for 12 slots at ₹80", stagedOffer?.status === "pending" && stagedOffer.slots === 12 && stagedOffer.price === 80);
 ok("pending offer is not visible to students yet", stagedOffer?.status !== "live");
 // student cannot see pending offer
-await page.goto(BASE + "/student/offers", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/student/offers", { waitUntil: "networkidle" });
 ok("student marketplace hides pending offer", !(await page.locator("body").innerText()).includes("12 of 12"));
 
-await page.goto(BASE + "/restaurant/capacity", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/restaurant/capacity", { waitUntil: "networkidle" });
 await page.click("button:has-text('Approve offer')");
 await page.waitForTimeout(400);
 const approved = await getState(page);
 ok("approved offer is live", approved.offers.find((o) => o.eventId === "evt-hackathon-2026")?.status === "live");
 
 // 9. Student sees offer and buys one, then simulate 5
-await page.goto(BASE + "/student/offers", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/student/offers", { waitUntil: "networkidle" });
 const offersText = await page.locator("body").innerText();
 ok("student sees Good food. Better prices.", offersText.includes("Good food. Better prices."));
 const buyButton = page.locator("button:has-text('Buy at ₹75')").first();
@@ -198,14 +198,14 @@ ok("exactly five discounted purchases exist", mainOrders.length === 5, `orders=$
 ok("offer sold quantity respects capacity", mainOffer.slots - mainOffer.slotsRemaining === mainOrders.length);
 
 // 10. Kitchen queue 68 + 5 = 73
-await page.goto(BASE + "/restaurant/kitchen", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/restaurant/kitchen", { waitUntil: "networkidle" });
 const kitchenText = await page.locator("body").innerText();
 ok("kitchen shows 68 event meals", kitchenText.includes("68"));
 ok("kitchen total to prepare 73", kitchenText.includes("68 organiser meals + 5 discounted student meals = 73 meals"));
 ok("kitchen shows 5 offer purchases", /offer purchases/i.test(kitchenText));
 
 // 11. Pickup redemption + duplicate block
-await page.goto(BASE + "/restaurant/pickups", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/restaurant/pickups", { waitUntil: "networkidle" });
 const validBefore = (await getState(page)).tickets.filter((t) => t.status === "valid").length;
 const firstRedeem = page.locator("button:has-text('Mark collected')").first();
 await firstRedeem.click();
@@ -219,7 +219,7 @@ await page.waitForSelector("text=Redemption blocked");
 ok("duplicate redemption blocked", (await page.locator("body").innerText()).includes("already redeemed"));
 
 // 12. Analytics
-await page.goto(BASE + "/organiser/analytics", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/analytics", { waitUntil: "networkidle" });
 const analytics = await page.locator("body").innerText();
 ok("analytics shows FlexiFest bill ₹7,000", analytics.includes("₹7,000"));
 ok("analytics shows ₹8,000 fixed", analytics.includes("₹8,000"));
@@ -227,7 +227,7 @@ ok("analytics shows ₹1,000 saved", analytics.includes("₹1,000"));
 ok("analytics separates student purchases", analytics.includes("not part of the organiser"));
 
 // 13. Create event wizard
-await page.goto(BASE + "/organiser/events/new", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/events/new", { waitUntil: "networkidle" });
 await page.click("button:has-text('Continue to food requirements')");
 await page.waitForSelector("text=Food requirements");
 await page.click("button:has-text('Continue to restaurant')");
@@ -237,7 +237,7 @@ await page.waitForSelector("text=Why this recommendation?");
 const beforeCreate = (await getState(page)).events.length;
 await page.click("text=I approve this booking");
 await page.click("button:has-text('Approve and book')");
-await page.waitForURL(/\/organiser\/events\/evt-/);
+await page.waitForURL(/\/demo\/organiser\/events\/evt-/);
 await page.waitForTimeout(500);
 const afterCreate = await getState(page);
 ok("wizard creates a new event", afterCreate.events.length === beforeCreate + 1, `url=${page.url()}`);
@@ -245,27 +245,27 @@ ok("wizard creates a new event", afterCreate.events.length === beforeCreate + 1,
 // 14. Role switcher
 await page.click("button[aria-label='Switch role']");
 await page.click("button:has-text('Restaurant Partner')");
-await page.waitForURL(/\/restaurant\/dashboard/);
-ok("role switcher navigates to restaurant", page.url().includes("/restaurant/dashboard"));
+await page.waitForURL(/\/demo\/restaurant\/dashboard/);
+ok("role switcher navigates to restaurant", page.url().includes("/demo/restaurant/dashboard"));
 await page.click("button[aria-label='Switch role']");
 await page.click("button:has-text('Student')");
-await page.waitForURL(/\/student\/home/);
-ok("role switcher navigates to student", page.url().includes("/student/home"));
+await page.waitForURL(/\/demo\/student\/home/);
+ok("role switcher navigates to student", page.url().includes("/demo/student/home"));
 
 // 15. Responsive mobile check (student)
 await page.setViewportSize({ width: 390, height: 844 });
-await page.goto(BASE + "/student/home", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/student/home", { waitUntil: "networkidle" });
 await page.waitForTimeout(400);
 const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 ok("student mobile has no horizontal overflow", overflow <= 1, `overflow=${overflow}`);
-await page.goto(BASE + "/organiser/dashboard", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/dashboard", { waitUntil: "networkidle" });
 await page.waitForTimeout(400);
 const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 ok("organiser mobile has no horizontal overflow", overflow2 <= 1, `overflow=${overflow2}`);
 
 // 16. Reset demo
 await page.setViewportSize({ width: 1440, height: 900 });
-await page.goto(BASE + "/organiser/dashboard", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo/organiser/dashboard", { waitUntil: "networkidle" });
 await page.click("button:has-text('Demo tools')");
 await page.click("[role=dialog] button:has-text('Reset demo data')");
 await page.waitForTimeout(400);

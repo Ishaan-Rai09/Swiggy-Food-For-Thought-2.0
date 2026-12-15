@@ -26,6 +26,7 @@ export interface Restaurant {
   phone: string;
   manager: string;
   image: string;
+  menu?: MenuItem[];
 }
 
 export interface ComparableEvent {
