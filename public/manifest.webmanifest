@@ -1,0 +1,55 @@
+{
+  "id": "/",
+  "name": "Swiggy FlexiFest",
+  "short_name": "FlexiFest",
+  "description": "Flexible food booking for campus events: AI demand forecasts, QR check-ins, final quantity lock and surplus meal offers.",
+  "start_url": "/organiser/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#F7F5F0",
+  "theme_color": "#172B3A",
+  "lang": "en-IN",
+  "categories": ["food", "business", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live check-in desk",
+      "short_name": "Check-in",
+      "url": "/organiser/check-in",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Student offers",
+      "short_name": "Offers",
+      "url": "/student/offers",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Restaurant kitchen queue",
+      "short_name": "Kitchen",
+      "url": "/restaurant/kitchen",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

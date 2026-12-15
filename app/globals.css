@@ -1,26 +1,109 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #172b3a;
+  --color-ink-800: #1d3444;
+  --color-ink-700: #26414f;
+  --color-ink-600: #3a5563;
+  --color-ivory: #f7f5f0;
+  --color-paper: #ffffff;
+  --color-sand: #fbf9f4;
+  --color-line: #e6e0d5;
+  --color-line-strong: #d5ccbc;
+  --color-muted: #6d7a82;
+  --color-orange: #f36b35;
+  --color-orange-dark: #d85722;
+  --color-orange-tint: #fdece3;
+  --color-positive: #2e6b4f;
+  --color-positive-tint: #e8f1ea;
+  --color-warn: #9a6a1b;
+  --color-warn-tint: #fbf1dc;
+  --color-danger: #ad3a2c;
+  --color-danger-tint: #f9eae6;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  --radius-card: 10px;
+  --shadow-card: 0 1px 2px rgba(23, 43, 58, 0.05);
+  --shadow-pop: 0 8px 30px rgba(23, 43, 58, 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-ivory);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: var(--color-orange-tint);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-orange);
+    outline-offset: 2px;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .label-xs {
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .hairline-grid {
+    background-image:
+      linear-gradient(to right, rgba(23, 43, 58, 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(23, 43, 58, 0.055) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thin, restrained scrollbars for data panels */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cfc7b8 transparent;
 }
