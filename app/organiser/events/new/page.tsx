@@ -262,7 +262,7 @@ export default function CreateEventPage() {
       />
 
       {/* stepper */}
-      <div className="grid gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-4">
         {STEPS.map((item) => {
           const done = item.id < step;
           const active = item.id === step;
@@ -294,12 +294,12 @@ export default function CreateEventPage() {
         })}
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+      <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_1fr]">
         <div className="space-y-4">
           {step === 1 && (
             <Card>
               <CardHeader title="Event details" description="Tell the kitchen what kind of gathering this is." />
-              <div className="grid gap-3.5 px-5 py-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2">
                 <Field label="Event name" error={errors.name?.message} className="sm:col-span-2">
                   <Input {...register("name")} placeholder="e.g. Chitkara Tech Hackathon 2026" />
                 </Field>
@@ -347,7 +347,7 @@ export default function CreateEventPage() {
                 title="Food requirements"
                 description="Guarantee a safe base, reserve flexible capacity for the rest."
               />
-              <div className="grid gap-3.5 px-5 py-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2">
                 <Field label="Meal name" error={errors.mealName?.message}>
                   <Input {...register("mealName")} placeholder="Veg Meal Box" />
                 </Field>
@@ -440,7 +440,7 @@ export default function CreateEventPage() {
                   );
                 })}
                 {errors.restaurantId && <p className="text-[11px] font-medium text-danger">{errors.restaurantId.message}</p>}
-                <div className="grid gap-3.5 pt-1 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 pt-1 sm:grid-cols-2">
                   <Field label="Kitchen confirmation deadline" hint="final quantity lock" error={errors.lockDeadline?.message}>
                     <Input type="time" {...register("lockDeadline")} />
                   </Field>
@@ -463,7 +463,7 @@ export default function CreateEventPage() {
 
               <Card>
                 <CardHeader title="Booking review" description="Confirm the details you will send to the kitchen." />
-                <div className="grid gap-x-8 px-5 py-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-x-8 px-5 py-3 sm:grid-cols-2">
                   <div>
                     <DataRow label="Event" value={values.name} mono={false} />
                     <DataRow label="Category" value={values.category} mono={false} />

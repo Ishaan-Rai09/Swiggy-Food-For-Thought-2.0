@@ -34,7 +34,7 @@ export function ForecastPanel({
           </div>
         }
       />
-      <div className="grid gap-5 px-5 py-4 sm:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 px-5 py-4 sm:grid-cols-[1.1fr_1fr]">
         <div>
           <div className="flex items-end gap-3">
             <p className="num text-[44px] font-medium leading-none text-ink">{forecast.predicted}</p>

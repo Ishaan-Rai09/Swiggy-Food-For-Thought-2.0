@@ -169,7 +169,7 @@ export default function LiveCheckInPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <MetricCard label="Registrations" value={stats.registered} hint="event cap" />
         <MetricCard label="Confirmed attendees" value={stats.confirmed} hint={`${pct(stats.confirmed, stats.registered)}% of registrations`} />
         <MetricCard label="Checked in" value={stats.checkedIn} hint={`${stats.pendingCheckIn} pending`} icon={<UserCheck className="size-4" />} />
@@ -201,7 +201,7 @@ export default function LiveCheckInPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.65fr_1fr]">
         <Card className="min-w-0">
           <CardHeader
             title="Student roster"

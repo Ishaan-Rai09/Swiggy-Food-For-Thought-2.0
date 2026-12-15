@@ -171,7 +171,7 @@ function CapacityBody({ event, mounted }: { event: FestEvent; mounted: boolean }
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         {[
           { l: "Total capacity reserved", v: capacity.reserved, s: `${event.guaranteedMeals} guaranteed + ${event.flexibleCapacity} flexible` },
           { l: "Organiser requirement", v: capacity.requirement, s: isLocked ? "locked final quantity" : "current live demand" },
@@ -225,7 +225,7 @@ function CapacityBody({ event, mounted }: { event: FestEvent; mounted: boolean }
         </Card>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.15fr_1fr]">
         <Card>
           <CardHeader
             eyebrow="Release control"
@@ -234,7 +234,7 @@ function CapacityBody({ event, mounted }: { event: FestEvent; mounted: boolean }
             action={<Badge tone={canRelease ? "positive" : "neutral"} dot>{canRelease ? "Ready" : "Locked"}</Badge>}
           />
           <form onSubmit={submit} className="space-y-3.5 px-5 py-4">
-            <div className="grid gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Field label="Slots to release" hint={`max ${capacity.releasable}`} error={errors.slots}>
                 <Input
                   type="number"

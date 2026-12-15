@@ -28,7 +28,7 @@ export function FinancePanel({
         title="Fixed booking vs FlexiFest"
         description={`Modelled at ${money(event.mealPrice)} per meal for ${event.guaranteedMeals} guaranteed + ${event.flexibleCapacity} flexible slots.`}
       />
-      <div className="grid gap-3 p-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
         <div className="rounded-[8px] border border-line bg-sand/50 p-3.5">
           <p className="label-xs">Traditional fixed booking</p>
           <p className="num mt-2 text-[24px] font-medium leading-none text-ink">{money(finance.traditionalTotal)}</p>
@@ -84,8 +84,8 @@ export function FinancePanel({
             <p className="label-xs">Scenario comparison</p>
             <span className="text-[10.5px] text-muted">Fee {money(event.reservationFee)} included in every club bill</span>
           </div>
-          <div className="overflow-hidden rounded-[8px] border border-line">
-            <table className="w-full text-left text-[12px]">
+          <div className="overflow-x-auto rounded-[8px] border border-line">
+            <table className="w-full min-w-[320px] text-left text-[12px]">
               <thead className="bg-sand text-[10px] uppercase tracking-[0.07em] text-muted">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Meal requests</th>

@@ -159,7 +159,7 @@ function KitchenBody({ event, now }: { event: FestEvent; now: number | null }) {
         </Card>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_1fr]">
         <div className="space-y-4">
           <Card>
             <CardHeader eyebrow="Queue" title="Meals to prepare" description={event.name} />

@@ -132,7 +132,7 @@ export default function LandingPage() {
         {/* problem */}
         <section id="problem" className="border-b border-line bg-paper">
           <div className="mx-auto max-w-[1180px] px-5 py-12">
-            <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
               <div>
                 <p className="label-xs">The gap</p>
                 <h2 className="mt-2 max-w-[360px] font-display text-[26px] font-semibold leading-tight">
@@ -178,7 +178,7 @@ export default function LandingPage() {
                 refresh.
               </p>
             </div>
-            <div className="mt-7 grid gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mt-7 grid grid-cols-1 gap-px overflow-hidden rounded-[10px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-5">
               {steps.map((step, i) => (
                 <div key={step.title} className="bg-paper p-4">
                   <span className="num text-[11px] font-semibold text-orange">0{i + 1}</span>
@@ -200,7 +200,7 @@ export default function LandingPage() {
               </div>
               <span className="text-[11px] text-muted">Switch roles from the header at any time</span>
             </div>
-            <div className="mt-6 grid gap-3 md:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
               {roles.map((role) => {
                 const Icon = role.icon;
                 return (

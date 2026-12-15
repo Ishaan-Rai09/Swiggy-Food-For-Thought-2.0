@@ -55,7 +55,7 @@ export default function RestaurantOffersPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MetricCard label="Offers staged" value={myOffers.length} hint={`${counts.pending} need approval`} />
         <MetricCard label="Slots released" value={releasedSlots} hint="excludes declined offers" />
         <MetricCard label="Discounted meals sold" value={soldCount} hint="purchases by campus students" emphasis />
@@ -177,7 +177,7 @@ export default function RestaurantOffersPage() {
                 {purchases.length > 0 && (
                   <div className="border-t border-line px-4 py-3 sm:px-5">
                     <p className="label-xs mb-2">Student purchases ({purchases.length})</p>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                       {purchases.map((order) => {
                         const student = state.students.find((s) => s.id === order.studentId);
                         return (

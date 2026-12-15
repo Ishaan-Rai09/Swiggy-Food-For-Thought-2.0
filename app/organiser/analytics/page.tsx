@@ -111,7 +111,7 @@ export default function AnalyticsPage() {
         actions={<Badge tone="warn" dot>Seeded demo data</Badge>}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard
           label="Registration → attendance"
           value={`${pct(stats.confirmed, stats.registered)}%`}
@@ -139,7 +139,7 @@ export default function AnalyticsPage() {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_1fr]">
         <Card>
           <CardHeader
             title="Demand funnel"
@@ -206,7 +206,7 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_1.1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.1fr]">
         <Card>
           <CardHeader
             title="Cumulative lunch requests"
@@ -274,7 +274,7 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_1fr]">
         <Card>
           <CardHeader
             title="Event-wise savings"

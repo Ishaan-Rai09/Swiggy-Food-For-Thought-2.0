@@ -49,14 +49,14 @@ export default function EarningsPage() {
         actions={<Badge tone="warn" dot>Illustrative rates</Badge>}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard label="Event food sales" value={money(eventTotal)} hint={`${totalMeals} billed event meals`} icon={<IndianRupee className="size-4" />} />
         <MetricCard label="Surplus meal sales" value={money(surplusTotal)} hint={`${surplusMeals} discounted purchases`} icon={<TrendingUp className="size-4" />} />
         <MetricCard label="Total food sales" value={money(totalSales)} hint="event meals + surplus offers" emphasis />
         <MetricCard label="Net payout (after 10%)" value={money(net)} hint={`${money(commission)} Swiggy commission`} icon={<Wallet className="size-4" />} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.15fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.15fr_1fr]">
         <Card>
           <CardHeader
             title="Revenue statement"

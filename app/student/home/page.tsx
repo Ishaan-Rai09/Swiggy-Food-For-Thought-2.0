@@ -42,7 +42,7 @@ export default function StudentHome() {
         description={`${student.rollNo} · ${student.department} · ${student.year}`}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
         <div className="space-y-4">
           <Card className="overflow-hidden">
             <div className="flex items-start gap-3 border-b border-line px-4 py-3.5">

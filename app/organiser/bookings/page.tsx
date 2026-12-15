@@ -43,7 +43,7 @@ export default function FoodBookingsPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <MetricCard label="Initial commitments" value={money(totalCommitted)} hint="Guarantees + reservation fees across events" />
         <MetricCard label="Final meals locked" value={totalLocked} hint="Confirmed with kitchens" />
         <MetricCard label="Saved vs fixed orders" value={money(totalSavings)} hint="Live from current meal requests" emphasis />

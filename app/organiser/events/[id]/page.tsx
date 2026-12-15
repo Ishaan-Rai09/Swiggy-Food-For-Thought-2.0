@@ -117,9 +117,9 @@ function EventDetail({ event }: { event: FestEvent }) {
         </span>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.65fr_1fr]">
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               { l: "Registered", v: stats.registered },
               { l: "Checked in", v: `${stats.checkedIn}/${stats.confirmed}` },
@@ -139,7 +139,7 @@ function EventDetail({ event }: { event: FestEvent }) {
               description="The commitment sent to the kitchen when the booking was created."
               action={<Badge tone="neutral">{event.mealType} menu</Badge>}
             />
-            <div className="grid gap-x-8 px-5 py-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-8 px-5 py-3 sm:grid-cols-2">
               <div>
                 <DataRow label="Restaurant partner" value={restaurant?.name ?? "—"} />
                 <DataRow label="Guaranteed meals" value={`${event.guaranteedMeals}`} />
@@ -158,7 +158,7 @@ function EventDetail({ event }: { event: FestEvent }) {
 
             <div className="border-t border-line px-5 py-4">
               <p className="label-xs mb-2">Menu committed</p>
-              <div className="grid gap-1.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                 {event.menuItems.map((item) => (
                   <div key={item.name} className="flex items-center justify-between gap-3 rounded-md border border-line bg-sand/40 px-2.5 py-1.5">
                     <span className="flex items-center gap-2 text-[11.5px] text-ink-600">

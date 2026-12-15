@@ -38,7 +38,7 @@ export default function OrganiserSettingsPage() {
         description="Organiser profile, notification preferences and demo data controls."
       />
 
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.3fr_1fr]">
         <form onSubmit={saveProfile}>
           <Card>
             <CardHeader
@@ -46,7 +46,7 @@ export default function OrganiserSettingsPage() {
               description="Used on booking acknowledgements sent to kitchens."
               action={<Badge tone="neutral">Demo profile</Badge>}
             />
-            <div className="grid gap-3.5 px-5 py-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2">
               <Field label="Organisation" className="sm:col-span-2">
                 <Input value={name} onChange={(e) => setName(e.target.value)} />
               </Field>

@@ -48,7 +48,7 @@ export default function StudentOrdersPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <MetricCard label="Active tokens" value={valid} hint="Ready to redeem at the counter" />
         <MetricCard label="Collected meals" value={collected} hint="Redeemed so far" />
         <MetricCard label="Spent on offers" value={money(offerSpend)} hint="Simulated payments only" />

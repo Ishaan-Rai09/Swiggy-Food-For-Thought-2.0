@@ -104,7 +104,7 @@ export default function PickupsPage() {
         actions={<Badge tone="neutral">{myEvents.length} event{myEvents.length === 1 ? "" : "s"} at this kitchen</Badge>}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard label="Valid tokens" value={validCount} hint="meals still to hand over" emphasis icon={<Ticket className="size-4" />} />
         <MetricCard label="Meals redeemed" value={redeemedCount} hint="collected at the counter" icon={<CheckCircle2 className="size-4" />} />
         <MetricCard label="Event meal tokens" value={eventTokens} hint="organiser-billed meals" />
@@ -133,7 +133,7 @@ export default function PickupsPage() {
         </div>
       )}
 
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card className="min-w-0">
           <CardHeader
             title="Token ledger"

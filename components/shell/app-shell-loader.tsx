@@ -33,12 +33,12 @@ function ShellSkeleton() {
             <span className="block h-6 w-72 max-w-full rounded bg-ink/[0.08]" />
             <span className="block h-3 w-96 max-w-full rounded bg-ink/[0.05]" />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <span key={i} className="block h-[104px] animate-pulse rounded-[10px] border border-line bg-paper" />
             ))}
           </div>
-          <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
             <span className="block h-[300px] animate-pulse rounded-[10px] border border-line bg-paper" />
             <span className="block h-[300px] animate-pulse rounded-[10px] border border-line bg-paper" />
           </div>

@@ -79,7 +79,7 @@ export default function OrganiserDashboard() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard
           label="Total events"
           value={state.events.length}
@@ -107,7 +107,7 @@ export default function OrganiserDashboard() {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <div className="space-y-4">
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
@@ -146,7 +146,7 @@ export default function OrganiserDashboard() {
               ))}
             </div>
 
-            <div className="grid gap-x-6 gap-y-0 px-5 py-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-0 px-5 py-3 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 { l: "Restaurant partner", v: restaurant?.name ?? "—" },
                 { l: "Meal price", v: `${money(event.mealPrice)} per meal` },

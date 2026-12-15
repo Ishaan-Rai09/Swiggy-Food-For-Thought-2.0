@@ -74,7 +74,7 @@ export default function RestaurantDashboard() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <MetricCard label="Incoming event bookings" value={myEvents.length} hint={`${myEvents.filter((e) => !["locked", "completed"].includes(e.status)).length} awaiting final count`} icon={<CalendarDays className="size-4" />} />
         <MetricCard label="Guaranteed meals" value={guaranteed} hint={`${flexible} flexible capacity reserved`} />
         <MetricCard label="Confirmed final meals" value={finalMeals} hint={`${pendingPrep} meals pending preparation`} icon={<ChefHat className="size-4" />} emphasis />
@@ -86,7 +86,7 @@ export default function RestaurantDashboard() {
           <CardHeader title="No event bookings yet" description="When an organiser books this kitchen, the event appears here." />
         </Card>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
             <Card className={isLocked && event.restaurantAck === "awaiting" ? "border-orange/45" : undefined}>
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
@@ -206,7 +206,7 @@ export default function RestaurantDashboard() {
               {/* prep status */}
               <div className="px-5 py-4">
                 <p className="label-xs mb-3">Preparation status</p>
-                <div className="grid gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                   {KITCHEN_STEPS.map((step, i) => {
                     const done = stepIndex > i;
                     const active = stepIndex === i;

@@ -185,7 +185,7 @@ export default function EventsPage() {
         </div>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
           { l: "Flexible bookings this term", v: state.events.filter((e) => e.guaranteedMeals > 0).length, s: "all events use guaranteed + flexible" },
           { l: "Meals locked with kitchens", v: state.events.reduce((s, e) => s + (e.finalQuantity ?? 0), 0), s: "confirmed quantities" },
