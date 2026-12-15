@@ -38,19 +38,19 @@ import { InstallButton } from "../pwa";
 const ROLE_META: Record<Role, { label: string; home: string; description: string; icon: LucideIcon }> = {
   organiser: {
     label: "Event Organiser",
-    home: "/organiser/dashboard",
+    home: "/demo/organiser/dashboard",
     description: "Book, track and lock food for campus events",
     icon: Users,
   },
   student: {
     label: "Student",
-    home: "/student/home",
+    home: "/demo/student/home",
     description: "Check in, get lunch, buy surplus meals",
     icon: Ticket,
   },
   restaurant: {
     label: "Restaurant Partner",
-    home: "/restaurant/dashboard",
+    home: "/demo/restaurant/dashboard",
     description: "Kitchen capacity, event orders, pickups",
     icon: ChefHat,
   },
@@ -58,34 +58,34 @@ const ROLE_META: Record<Role, { label: string; home: string; description: string
 
 const NAV: Record<Role, { href: string; label: string; icon: LucideIcon; exact?: boolean }[]> = {
   organiser: [
-    { href: "/organiser/dashboard", label: "Overview", icon: LayoutDashboard },
-    { href: "/organiser/events", label: "My Events", icon: CalendarDays },
-    { href: "/organiser/events/new", label: "Create Event", icon: Plus, exact: true },
-    { href: "/organiser/check-in", label: "Live Check-in", icon: ScanLine },
-    { href: "/organiser/bookings", label: "Food Bookings", icon: UtensilsCrossed },
-    { href: "/organiser/analytics", label: "Analytics", icon: BarChart3 },
-    { href: "/organiser/settings", label: "Settings", icon: Settings },
+    { href: "/demo/organiser/dashboard", label: "Overview", icon: LayoutDashboard },
+    { href: "/demo/organiser/events", label: "My Events", icon: CalendarDays },
+    { href: "/demo/organiser/events/new", label: "Create Event", icon: Plus, exact: true },
+    { href: "/demo/organiser/check-in", label: "Live Check-in", icon: ScanLine },
+    { href: "/demo/organiser/bookings", label: "Food Bookings", icon: UtensilsCrossed },
+    { href: "/demo/organiser/analytics", label: "Analytics", icon: BarChart3 },
+    { href: "/demo/organiser/settings", label: "Settings", icon: Settings },
   ],
   restaurant: [
-    { href: "/restaurant/dashboard", label: "Overview", icon: LayoutDashboard },
-    { href: "/restaurant/orders", label: "Event Bookings", icon: CalendarDays },
-    { href: "/restaurant/kitchen", label: "Kitchen Queue", icon: ChefHat },
-    { href: "/restaurant/capacity", label: "Capacity", icon: Store },
-    { href: "/restaurant/offers", label: "Campus Offers", icon: ShoppingBag },
-    { href: "/restaurant/pickups", label: "Pickups", icon: QrCode },
-    { href: "/restaurant/earnings", label: "Earnings", icon: Wallet },
+    { href: "/demo/restaurant/dashboard", label: "Overview", icon: LayoutDashboard },
+    { href: "/demo/restaurant/orders", label: "Event Bookings", icon: CalendarDays },
+    { href: "/demo/restaurant/kitchen", label: "Kitchen Queue", icon: ChefHat },
+    { href: "/demo/restaurant/capacity", label: "Capacity", icon: Store },
+    { href: "/demo/restaurant/offers", label: "Campus Offers", icon: ShoppingBag },
+    { href: "/demo/restaurant/pickups", label: "Pickups", icon: QrCode },
+    { href: "/demo/restaurant/earnings", label: "Earnings", icon: Wallet },
   ],
   student: [
-    { href: "/student/home", label: "Home", icon: Home },
-    { href: "/student/check-in", label: "Check-in", icon: QrCode },
-    { href: "/student/offers", label: "Offers", icon: ShoppingBag },
-    { href: "/student/orders", label: "Orders", icon: Ticket },
+    { href: "/demo/student/home", label: "Home", icon: Home },
+    { href: "/demo/student/check-in", label: "Check-in", icon: QrCode },
+    { href: "/demo/student/offers", label: "Offers", icon: ShoppingBag },
+    { href: "/demo/student/orders", label: "Orders", icon: Ticket },
   ],
 };
 
 function isActive(pathname: string, href: string, exact?: boolean) {
   if (exact) return pathname === href;
-  if (href === "/organiser/events") return pathname === href || /^\/organiser\/events\/(?!new)/.test(pathname);
+  if (href === "/demo/organiser/events") return pathname === href || /^\/organiser\/events\/(?!new)/.test(pathname);
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -465,30 +465,30 @@ function DemoToolsDialog({
       phase: "01",
       title: "Booking",
       body: "Open the organiser dashboard: 60 guaranteed + 20 flexible at ₹6,200 against ₹8,000 fixed.",
-      href: "/organiser/dashboard",
+      href: "/demo/organiser/dashboard",
     },
     {
       phase: "02",
       title: "Live check-in",
       body: "Run the gate simulation until 68 lunch requests, then lock the final quantity.",
-      href: "/organiser/check-in",
+      href: "/demo/organiser/check-in",
     },
     {
       phase: "03",
       title: "Surplus market",
       body: "Restaurant releases 12 slots at ₹80. Students buy, kitchen reaches 73 meals.",
-      href: "/restaurant/capacity",
+      href: "/demo/restaurant/capacity",
     },
     {
       phase: "04",
       title: "Impact",
       body: "Analytics shows ₹8,000 fixed vs ₹7,000 FlexiFest — ₹1,000 saved.",
-      href: "/organiser/analytics",
+      href: "/demo/organiser/analytics",
     },
   ];
 
   function go(href: string) {
-    setRole(href.startsWith("/student") ? "student" : href.startsWith("/restaurant") ? "restaurant" : "organiser");
+    setRole(href.startsWith("/demo/student") ? "student" : href.startsWith("/demo/restaurant") ? "restaurant" : "organiser");
     onClose();
     router.push(href);
   }
@@ -522,10 +522,10 @@ function DemoToolsDialog({
           <Button variant="secondary" onClick={() => simulatePurchases(5)} className="justify-start">
             Simulate 5 discounted purchases
           </Button>
-          <Button variant="ghost" onClick={() => go("/organiser/check-in")} className="justify-start">
+          <Button variant="ghost" onClick={() => go("/demo/organiser/check-in")} className="justify-start">
             Go to live check-in
           </Button>
-          <Button variant="ghost" onClick={() => go("/restaurant/capacity")} className="justify-start">
+          <Button variant="ghost" onClick={() => go("/demo/restaurant/capacity")} className="justify-start">
             Go to capacity release
           </Button>
         </div>

@@ -94,7 +94,7 @@ const afterStudent = await getState(page);
 const myCheckIn = afterStudent.checkIns.find((c) => c.studentId === "stu-001");
 ok("student check-in stored with collect choice", myCheckIn?.meal === "collect");
 ok("student meal ticket generated", afterStudent.tickets.some((t) => t.studentId === "stu-001" && t.source === "event"));
-const myTicketLink = await page.locator("a[href^='/student/ticket/']").first().getAttribute("href");
+const myTicketLink = await page.locator("a[href^='/demo/student/ticket/']").first().getAttribute("href");
 await page.goto(BASE + myTicketLink, { waitUntil: "networkidle" });
 ok("student ticket page shows token", /pickup token/i.test(await page.locator("body").innerText()));
 

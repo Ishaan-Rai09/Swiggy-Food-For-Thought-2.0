@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter, Manrope } from "next/font/google";
 import "./globals.css";
-import { AppProvider } from "@/lib/store";
-import { ToastHost } from "@/components/toast-host";
 import { PwaRuntime } from "@/components/pwa";
 
 const inter = Inter({
@@ -59,11 +57,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${inter.variable} ${manrope.variable} ${plexMono.variable}`}>
       <body>
-        <AppProvider>
-          {children}
-          <ToastHost />
-          <PwaRuntime />
-        </AppProvider>
+        {children}
+        <PwaRuntime />
       </body>
     </html>
   );
