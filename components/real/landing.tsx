@@ -657,7 +657,7 @@ export function Landing() {
                   <div className="rounded-[14px] border border-line bg-paper p-4">
                     <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">Bill at lock</p>
                     <p className="num mt-1.5 text-[26px] font-medium leading-none tracking-[-0.04em]">₹33,300</p>
-                    <p className="mt-2 text-[10.5px] leading-relaxed text-muted">331 meals × ₹100 + ₹200 fee. Saves ₹8,700 vs a fixed booking.</p>
+                    <p className="mt-2 text-[10.5px] leading-relaxed text-muted">331 meals × ₹100 + ₹200 fee. Saves ₹8,900 vs a fixed booking.</p>
                   </div>
                   <div className="flex flex-col justify-between rounded-[14px] bg-ink p-4 text-ivory">
                     <QrCode className="size-6 text-orange" />
