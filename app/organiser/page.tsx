@@ -7,7 +7,7 @@ import { EventStatusBadge, MetricCard, PageHeader } from "@/components/real/shar
 import { useReal } from "@/lib/real/store";
 import { dateLabel, money, todayISO } from "@/lib/utils";
 import { eventStats } from "@/lib/engine";
-import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
+import { paidTotal, realFinance, studentPurchases } from "@/lib/real/finance";
 
 export default function OrganiserHome() {
   const { state, loading, error } = useReal();
@@ -19,11 +19,10 @@ export default function OrganiserHome() {
   const active = events.filter((e) => e.status !== "completed");
   const locked = events.filter((e) => e.status === "locked" || e.status === "completed");
   const totalMeals = locked.reduce((sum, e) => sum + (e.finalQuantity ?? e.guaranteedMeals), 0);
-  const totalClaims = events.reduce((sum, e) => sum + claimsTotal(e.id, state.orders), 0);
+  const totalPurchases = events.reduce((sum, e) => sum + studentPurchases(e.id, state.orders).count, 0);
   const totalSavings = events.reduce((sum, e) => {
     const stats = eventStats(e, state.checkIns);
-    const claims = claimsTotal(e.id, state.orders);
-    const fin = realFinance(e, stats.lunch, claims);
+    const fin = realFinance(e, stats.lunch);
     return sum + (fin.isLocked ? fin.savings : 0);
   }, 0);
   const totalPaid = events.reduce((sum, e) => sum + paidTotal(e.id, state.payments), 0);
@@ -34,7 +33,7 @@ export default function OrganiserHome() {
       <PageHeader
         eyebrow={state.meta.user.campus || state.campus}
         title="Organiser overview"
-        description="Book meals, track check-ins, lock the final count and pay your Swiggy partner kitchen."
+        description="Connect Swiggy directly, run bookings and check-ins, lock the final count, release unused capacity and track your event bill."
         actions={
           <>
             <Link
@@ -55,8 +54,8 @@ export default function OrganiserHome() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard label="Events" value={events.length} hint={`${active.length} open · ${locked.length} locked`} icon={<CalendarDays className="size-4" />} />
-        <MetricCard label="Meals locked" value={totalMeals} hint="Final quantities sent to kitchens" icon={<UtensilsCrossed className="size-4" />} />
-        <MetricCard label="Surplus claims" value={totalClaims} hint="Discounted meals claimed by students" />
+        <MetricCard label="Meals locked" value={totalMeals} hint="Final quantities for your events" icon={<UtensilsCrossed className="size-4" />} />
+        <MetricCard label="Student purchases" value={totalPurchases} hint="Paid separately by students — never on your bill" />
         <MetricCard
           label="Paid so far"
           value={money(totalPaid)}
@@ -69,7 +68,7 @@ export default function OrganiserHome() {
       <Card>
         <CardHeader
           title="Your events"
-          description="Every event below is stored in MongoDB. Open one to lock its count, check payments or see claims."
+          description="Every event below is stored in MongoDB. Open one to accept its booking, lock its count, check payments or see student purchases."
           action={
             <Link href="/organiser/events" className="inline-flex items-center gap-1 text-[11.5px] font-medium text-orange hover:text-orange-dark">
               All events <ArrowRight className="size-3.5" />
@@ -80,7 +79,7 @@ export default function OrganiserHome() {
           <EmptyState
             icon={<CalendarDays className="size-4" />}
             title="No events yet"
-            description="Create your first event, pick a partner kitchen and publish it to students."
+            description="Connect Swiggy, import a real restaurant menu, create your first event and confirm the booking to open registration."
             action={
               <Link
                 href="/organiser/events/new"

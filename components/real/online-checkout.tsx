@@ -210,7 +210,7 @@ export function OnlineCheckout({
               </div>
 
               <div className="relative mt-5">
-                <p className="text-[11.5px] text-ivory/55">Paying {intent?.payee ?? "partner kitchen"}</p>
+                <p className="text-[11.5px] text-ivory/55">Paying {intent?.payee ?? "kitchen"}</p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <p className="num text-[34px] font-medium leading-none tracking-[-0.04em]">
                     {intent ? money(intent.amount) : "—"}

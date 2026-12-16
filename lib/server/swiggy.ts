@@ -159,34 +159,108 @@ async function mcpPost(endpoint: string, token: string, body: unknown, sessionId
   return { res, json: parseMcpBody(text, res.headers.get("content-type")), sessionId: res.headers.get("mcp-session-id") ?? sessionId };
 }
 
-export async function callSwiggyTool(db: Db, userId: string, tool: string, args: Record<string, unknown>, endpoint = "food") {
+interface McpSessionResult {
+  res: Response;
+  json: unknown;
+}
+
+async function mcpSessionRequest(
+  endpoint: string,
+  bearer: string,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<McpSessionResult> {
+  const init = await mcpPost(endpoint, bearer, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "Swiggy FlexiFest", version: "0.1.0" },
+    },
+  });
+  if (!init.res.ok) throw new Error(`Swiggy MCP initialize failed (${init.res.status})`);
+  const sid = init.sessionId;
+  await mcpPost(endpoint, bearer, { jsonrpc: "2.0", method: "notifications/initialized" }, sid);
+  const res = await mcpPost(endpoint, bearer, { jsonrpc: "2.0", id: 2, method, params }, sid);
+  if (!res.res.ok) throw new Error(`Swiggy MCP call failed (${res.res.status})`);
+  const json = res.json as { error?: { message?: string }; result?: unknown } | null;
+  if (json?.error) throw new Error(json.error.message || "Swiggy MCP returned an error");
+  return { res: res.res, json };
+}
+
+async function withSwiggySession<T>(db: Db, userId: string, endpoint: string, work: (bearer: string) => Promise<T>): Promise<T> {
   const token = await getValidToken(db, userId);
-  const attempt = async (bearer: string) => {
-    const init = await mcpPost(endpoint, bearer, {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "Swiggy FlexiFest", version: "0.1.0" },
-      },
-    });
-    if (!init.res.ok) throw new Error(`Swiggy MCP initialize failed (${init.res.status})`);
-    const sid = init.sessionId;
-    await mcpPost(endpoint, bearer, { jsonrpc: "2.0", method: "notifications/initialized" }, sid);
-    const call = await mcpPost(
-      endpoint,
-      bearer,
-      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: tool, arguments: args } },
-      sid,
-    );
-    if (!call.res.ok) throw new Error(`Swiggy MCP call failed (${call.res.status})`);
-    const json = call.json as
-      | { result?: { structuredContent?: unknown; content?: { type?: string; text?: string }[]; isError?: boolean }; error?: { message?: string } }
-      | null;
-    if (json?.error) throw new Error(json.error.message || "Swiggy MCP returned an error");
-    const result = json?.result;
+  try {
+    return await work(token);
+  } catch (err) {
+    if ((err as { status?: number }).status === 401) {
+      const conn = await db.collection<SwiggyConnection>("swiggy_connections").findOne({ userId });
+      if (!conn) throw err;
+      const fresh = await refreshSwiggyToken(db, conn);
+      return work(fresh);
+    }
+    throw err;
+  }
+}
+
+export interface SwiggyToolInfo {
+  name: string;
+  description?: string;
+  inputSchema?: unknown;
+}
+
+interface ToolCacheEntry {
+  at: number;
+  tools: SwiggyToolInfo[];
+}
+
+const toolCache = new Map<string, ToolCacheEntry>();
+const TOOL_CACHE_MS = 5 * 60 * 1000;
+
+/** Discover the tools actually exposed by the authenticated Swiggy MCP server (tools/list). */
+export async function listSwiggyTools(db: Db, userId: string, endpoint = "food", force = false): Promise<SwiggyToolInfo[]> {
+  const cacheKey = `${userId}:${endpoint}`;
+  const cached = toolCache.get(cacheKey);
+  if (!force && cached && Date.now() - cached.at < TOOL_CACHE_MS) return cached.tools;
+  return withSwiggySession(db, userId, endpoint, async (bearer) => {
+    const { json } = await mcpSessionRequest(endpoint, bearer, "tools/list", {});
+    const result = (json as { result?: { tools?: unknown } } | null)?.result;
+    const rawTools = Array.isArray(result?.tools) ? result.tools : [];
+    const tools: SwiggyToolInfo[] = rawTools
+      .map((t) => (t && typeof t === "object" ? (t as Record<string, unknown>) : null))
+      .filter((t): t is Record<string, unknown> => Boolean(t))
+      .map((t) => ({
+        name: typeof t.name === "string" ? t.name : "",
+        description: typeof t.description === "string" ? t.description : undefined,
+        inputSchema: t.inputSchema,
+      }))
+      .filter((t) => t.name);
+    toolCache.set(cacheKey, { at: Date.now(), tools });
+    return tools;
+  });
+}
+
+export async function callSwiggyTool(db: Db, userId: string, tool: string, args: Record<string, unknown>, endpoint = "food") {
+  if (typeof tool !== "string" || !/^[a-zA-Z0-9_\-]+$/.test(tool)) throw new Error("Invalid Swiggy tool name");
+  if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Swiggy tool arguments must be an object");
+  // Schema/tool discovery: only call tools that the live server actually lists.
+  try {
+    const discovered = await listSwiggyTools(db, userId, endpoint);
+    if (discovered.length > 0 && !discovered.some((t) => t.name === tool)) {
+      throw new Error(`Swiggy tool "${tool}" is not available for this account`);
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (/not available for this account/i.test(msg)) throw err;
+    // If tools/list is unsupported or temporarily unavailable, continue with the call.
+  }
+  return withSwiggySession(db, userId, endpoint, async (bearer) => {
+    const { json } = await mcpSessionRequest(endpoint, bearer, "tools/call", { name: tool, arguments: args });
+    const result = (json as {
+      result?: { structuredContent?: unknown; content?: { type?: string; text?: string }[]; isError?: boolean };
+    } | null)?.result;
     if (!result) throw new Error("Empty response from Swiggy MCP");
     let data: unknown = result.structuredContent;
     if (data === undefined && result.content) {
@@ -204,18 +278,7 @@ export async function callSwiggyTool(db: Db, userId: string, tool: string, args:
       throw new Error(msg);
     }
     return data;
-  };
-  try {
-    return await attempt(token);
-  } catch (err) {
-    if ((err as { status?: number }).status === 401) {
-      const conn = await db.collection<SwiggyConnection>("swiggy_connections").findOne({ userId });
-      if (!conn) throw err;
-      const fresh = await refreshSwiggyToken(db, conn);
-      return attempt(fresh);
-    }
-    throw err;
-  }
+  });
 }
 
 /* --------------------------- response extraction --------------------------- */
@@ -273,7 +336,7 @@ export function extractMenuItems(payload: unknown): SwiggyMenuItem[] {
 }
 
 export function toMenuItemList(items: SwiggyMenuItem[]): MenuItem[] {
-  return items.map((i) => ({ name: i.name, type: i.type }));
+  return items.map((i) => ({ name: i.name, type: i.type, ...(typeof i.price === "number" && i.price > 0 ? { price: i.price } : {}) }));
 }
 
 export interface SwiggyAddress {
@@ -291,4 +354,157 @@ export function extractFirstAddressId(payload: unknown) {
     }
   });
   return found;
+}
+
+/** Unwrap the Swiggy MCP `{ success, data }` envelope when present. */
+export function unwrapSwiggyData(payload: unknown): Record<string, unknown> {
+  if (!payload || typeof payload !== "object") return {};
+  const obj = payload as Record<string, unknown>;
+  if (obj.success === false) {
+    const err = obj.error as { message?: string } | undefined;
+    throw new Error(err?.message || "Swiggy returned an error");
+  }
+  if (obj.data && typeof obj.data === "object") return obj.data as Record<string, unknown>;
+  return obj;
+}
+
+export function extractAddresses(payload: unknown): { id: string; label?: string; address?: string }[] {
+  const data = unwrapSwiggyData(payload);
+  const list = Array.isArray(data.addresses)
+    ? data.addresses
+    : Array.isArray(data.savedAddresses)
+      ? data.savedAddresses
+      : Array.isArray((payload as { addresses?: unknown })?.addresses)
+        ? (payload as { addresses: unknown[] }).addresses
+        : [];
+  const out: { id: string; label?: string; address?: string }[] = [];
+  const seen = new Set<string>();
+  const read = (raw: unknown) => {
+    if (!raw || typeof raw !== "object") return;
+    const obj = raw as Record<string, unknown>;
+    const id = obj.addressId ?? obj.id;
+    if (typeof id !== "string" || seen.has(id)) return;
+    const label = [obj.label, obj.addressType, obj.tag, obj.areaName, obj.name].find((v): v is string => typeof v === "string" && v.length > 0);
+    const address = [obj.addressLine, obj.fullAddress, obj.address, obj.formattedAddress, obj.areaName, obj.city]
+      .filter((v): v is string => typeof v === "string" && v.length > 0)
+      .filter((v, i, arr) => arr.indexOf(v) === i)
+      .join(", ");
+    if (!label && !address) return;
+    seen.add(id);
+    out.push({ id, label: label?.slice(0, 80), address: address?.slice(0, 240) });
+  };
+  for (const item of list) read(item);
+  if (out.length === 0) {
+    // Fallback: walk for address-like objects when the wrapper uses another key.
+    walk(data, (obj) => {
+      const id = obj.addressId ?? obj.id;
+      if (typeof id === "string" && (obj.addressId || obj.label || obj.addressLine || obj.fullAddress || obj.areaName)) {
+        read(obj);
+      }
+    });
+  }
+  return out.slice(0, 10);
+}
+
+export interface SwiggySearchMenuResult {
+  items: {
+    menuItemId: string;
+    name: string;
+    price?: number;
+    isVeg?: boolean;
+    hasVariants?: boolean;
+    hasAddons?: boolean;
+    restaurantId?: string;
+    restaurantName?: string;
+    inStock?: boolean;
+    variations?: unknown;
+    variantsV2?: unknown;
+    addons?: unknown;
+  }[];
+  restaurantIdOfAddedItem?: string;
+  totalItems?: number;
+  hasMore?: boolean;
+  nextOffset?: number;
+}
+
+/** Normalise `search_menu` results, keeping the ids/variants needed for update_food_cart. */
+export function extractSearchMenu(payload: unknown): SwiggySearchMenuResult {
+  const data = unwrapSwiggyData(payload);
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const items = rawItems
+    .map((raw) => {
+      if (!raw || typeof raw !== "object") return null;
+      const obj = raw as Record<string, unknown>;
+      const menuItemId = typeof obj.menu_item_id === "string" ? obj.menu_item_id : "";
+      const name = obj.name ?? obj.itemName;
+      if (!menuItemId || typeof name !== "string") return null;
+      const priceNum = Number(obj.price);
+      return {
+        menuItemId,
+        name,
+        ...(Number.isFinite(priceNum) && priceNum > 0 ? { price: priceNum } : {}),
+        isVeg: obj.isVeg === true,
+        hasVariants: Boolean(obj.hasVariants),
+        hasAddons: Boolean(obj.hasAddons),
+        ...(typeof obj.restaurant_id === "string" ? { restaurantId: obj.restaurant_id } : {}),
+        ...(typeof obj.restaurant_name === "string" ? { restaurantName: obj.restaurant_name } : {}),
+        inStock: obj.inStock === undefined ? true : Number(obj.inStock) > 0,
+        ...(obj.variations !== undefined ? { variations: obj.variations } : {}),
+        ...(obj.variantsV2 !== undefined ? { variantsV2: obj.variantsV2 } : {}),
+        ...(obj.addons !== undefined ? { addons: obj.addons } : {}),
+      };
+    })
+    .filter((i): i is NonNullable<typeof i> => Boolean(i));
+  return {
+    items,
+    ...(typeof data.restaurantIdOfAddedItem === "string" ? { restaurantIdOfAddedItem: data.restaurantIdOfAddedItem } : {}),
+    ...(typeof data.totalItems === "number" ? { totalItems: data.totalItems } : {}),
+    ...(typeof data.hasMore === "boolean" ? { hasMore: data.hasMore } : {}),
+    ...(typeof data.nextOffset === "number" ? { nextOffset: data.nextOffset } : {}),
+  };
+}
+
+export function extractFoodCart(payload: unknown) {
+  const data = unwrapSwiggyData(payload);
+  const inner = data.data && typeof data.data === "object" ? (data.data as Record<string, unknown>) : data;
+  const rawItems = Array.isArray(inner.items) ? inner.items : [];
+  const pricingRaw = (inner.pricing ?? {}) as Record<string, unknown>;
+  const offersRaw = (inner.offers ?? {}) as Record<string, unknown>;
+  const restaurant = (inner.restaurant ?? {}) as Record<string, unknown>;
+  const items = rawItems
+    .map((raw) => {
+      if (!raw || typeof raw !== "object") return null;
+      const o = raw as Record<string, unknown>;
+      const numField = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : undefined);
+      return {
+        menuItemId: typeof o.menu_item_id === "string" ? o.menu_item_id : undefined,
+        name: typeof o.name === "string" ? o.name : undefined,
+        quantity: numField(o.quantity),
+        subtotal: numField(o.subtotal),
+        total: numField(o.total),
+        finalPrice: numField(o.final_price),
+        isVeg: o.is_veg === true || o.is_veg === "1" || o.is_veg === 1,
+        variants: o.variants,
+        addons: o.addons,
+      };
+    })
+    .filter((i): i is NonNullable<typeof i> => Boolean(i));
+  const rawRestaurantName = restaurant.name;
+  return {
+    ...(typeof inner.cart_id === "string" ? { cartId: inner.cart_id } : {}),
+    ...(typeof rawRestaurantName === "string" ? { restaurantName: rawRestaurantName } : {}),
+    items,
+    ...(Number.isFinite(Number(inner.item_count)) ? { itemCount: Number(inner.item_count) } : {}),
+    pricing: {
+      itemTotal: Number.isFinite(Number(pricingRaw.item_total)) ? Number(pricingRaw.item_total) : undefined,
+      deliveryCharge: Number.isFinite(Number(pricingRaw.delivery_charge)) ? Number(pricingRaw.delivery_charge) : undefined,
+      taxes: Number.isFinite(Number(pricingRaw.taxes_and_charges)) ? Number(pricingRaw.taxes_and_charges) : undefined,
+      toPay: Number.isFinite(Number(pricingRaw.to_pay)) ? Number(pricingRaw.to_pay) : undefined,
+    },
+    offers: {
+      couponApplied: typeof offersRaw.coupon_applied === "string" ? offersRaw.coupon_applied : null,
+      couponDiscount: Number.isFinite(Number(offersRaw.coupon_discount)) ? Number(offersRaw.coupon_discount) : 0,
+    },
+    raw: payload,
+  };
 }

@@ -44,7 +44,7 @@ export function PwaRuntime() {
   return (
     <div className="fixed inset-x-0 top-0 z-[95] flex items-center justify-center gap-1.5 bg-ink px-3 py-1.5 text-[11px] font-medium text-ivory">
       <WifiOff className="size-3.5 text-orange" />
-      You are offline. Cached demo data stays available on this device.
+      You are offline. Live role data is not cached on this device.
     </div>
   );
 }

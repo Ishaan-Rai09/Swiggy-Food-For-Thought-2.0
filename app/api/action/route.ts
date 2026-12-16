@@ -7,7 +7,17 @@ import { rateLimit, tooManyRequests } from "@/lib/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const SENSITIVE = new Set(["redeem", "claimOffer", "register", "payOffline", "confirmOffline", "createInvite"]);
+const SENSITIVE = new Set([
+  "redeem",
+  "claimOffer",
+  "payOrder",
+  "cancelOrder",
+  "register",
+  "payOffline",
+  "confirmOffline",
+  "bookingDecision",
+  "createOffer",
+]);
 
 export async function POST(request: Request) {
   try {

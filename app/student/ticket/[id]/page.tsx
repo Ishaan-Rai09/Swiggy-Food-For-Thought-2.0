@@ -68,8 +68,8 @@ export default function StudentTicketPage() {
 
         <div className="border-t border-line bg-sand/40 px-5 py-3.5 text-[11.5px] leading-relaxed text-muted">
           {order
-            ? `Surplus meal claimed at ${money(order.amount)}. The amount is billed to the organiser, not to you.`
-            : "This meal is provided by your organiser. You do not pay anything for it."}
+            ? `Surplus meal purchased by you for ${money(order.amount)}${order.paymentReference ? ` · ref ${order.paymentReference}` : ""}. This was paid directly by you and is separate from any event invoice.`
+            : "This event meal is included with your registration. Your organiser pays the kitchen for it."}
         </div>
       </Card>
     </div>

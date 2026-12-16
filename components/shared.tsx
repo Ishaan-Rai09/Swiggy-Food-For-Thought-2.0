@@ -7,13 +7,16 @@ import type { AckStatus, EventStatus, OfferStatus, TicketStatus } from "@/lib/ty
 import { cn } from "@/lib/utils";
 
 export function EventStatusBadge({ status }: { status: EventStatus }) {
-  const map: Record<EventStatus, { label: string; tone: "orange" | "positive" | "neutral" | "ink" }> = {
+  const map: Record<EventStatus, { label: string; tone: "orange" | "positive" | "neutral" | "ink" | "warn" | "danger" }> = {
     draft: { label: "Draft", tone: "neutral" },
+    requested: { label: "Awaiting kitchen", tone: "warn" },
     confirmed: { label: "Booking confirmed", tone: "orange" },
+    rejected: { label: "Booking rejected", tone: "danger" },
+    cancelled: { label: "Cancelled", tone: "neutral" },
     locked: { label: "Quantity locked", tone: "positive" },
     completed: { label: "Completed", tone: "ink" },
   };
-  const item = map[status];
+  const item = map[status] ?? { label: status, tone: "neutral" as const };
   return <Badge tone={item.tone} dot>{item.label}</Badge>;
 }
 

@@ -21,7 +21,6 @@ import {
   Plug,
   QrCode,
   ScanLine,
-  ShieldCheck,
   Sparkles,
   Ticket,
   Users,
@@ -119,7 +118,7 @@ const STEPS = [
     n: "01",
     icon: CalendarCheck,
     title: "Organiser opens the event",
-    body: "Pick a Swiggy partner kitchen, import its real menu, set guaranteed and flexible meals, then publish the event to campus.",
+    body: "Connect Swiggy directly, import a real restaurant menu or order on Swiggy, set guaranteed and flexible meals, then publish the event to campus.",
   },
   {
     n: "02",
@@ -131,13 +130,13 @@ const STEPS = [
     n: "03",
     icon: ChefHat,
     title: "Count locks, kitchen cooks",
-    body: "The organiser locks the final quantity. The partner kitchen accepts it, cooks the exact count and redeems one-time meal tokens.",
+    body: "The organiser locks the final quantity, accepts the final count, prepares the exact number and redeems one-time meal tokens.",
   },
   {
     n: "04",
     icon: Sparkles,
     title: "Surplus finds a student",
-    body: "Unused slots are released at a discount. Students claim a meal, the organiser is billed for it, nothing is wasted.",
+    body: "Unused preparation capacity is released at a discount. Other students buy those meals independently, so nothing is wasted and the organiser is not charged for them.",
   },
 ];
 
@@ -162,13 +161,6 @@ const ROLES: {
     body: "Confirms attendance, walks in with a QR pass and picks lunch or skip. Never opens a payment screen.",
     points: ["One tap to confirm attendance", "Gate pass and meal token in the app", "Claim discounted surplus meals"],
   },
-  {
-    n: "03",
-    role: "Swiggy Partner",
-    icon: ChefHat,
-    body: "Sees the exact count before cooking. Accepts the final order, runs the kitchen queue and redeems tokens.",
-    points: ["Accept locked counts and prep totals", "Release spare capacity as offers", "Connect Swiggy and import menus"],
-  },
 ];
 
 const TICKER = [
@@ -176,9 +168,9 @@ const TICKER = [
   "Live check-ins",
   "One-time QR tokens",
   "Surplus meals",
-  "Swiggy menu import",
+  "Swiggy MCP ordering",
   "Online + offline billing",
-  "Zero student payments",
+  "Independent student surplus checkout",
 ];
 
 /* ---------------------------------- page ---------------------------------- */
@@ -325,7 +317,7 @@ export function Landing() {
             >
               <p className="max-w-[540px] text-[15px] leading-relaxed text-ivory/70 sm:text-[16px]">
                 FlexiFest turns campus meal booking into a live number. Organisers open an event, students confirm and check in,
-                the kitchen locks the exact count — and unused meals go to students at a discount.
+                the organiser locks the exact count — and unused capacity goes to students at a discount.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
@@ -390,9 +382,9 @@ export function Landing() {
           >
             {[
               { value: "₹0", label: "Students never pay in the app" },
-              { value: "3", label: "Roles, each with its own workspace" },
+              { value: "2", label: "Roles: organiser and student" },
               { value: "1×", label: "One-time QR meal tokens" },
-              { value: "MCP", label: "Live Swiggy menu import" },
+              { value: "MCP", label: "Real Swiggy menu + ordering" },
             ].map((stat) => (
               <div key={stat.label}>
                 <p className="num text-[26px] font-medium leading-none tracking-[-0.04em] text-ivory sm:text-[32px]">{stat.value}</p>
@@ -510,7 +502,7 @@ export function Landing() {
           <Reveal className="flex flex-wrap items-end justify-between gap-6">
             <div>
               <p className="real-eyebrow flex items-center gap-2 text-orange-dark">
-                <span className="inline-block h-px w-6 bg-orange" /> Three roles
+                <span className="inline-block h-px w-6 bg-orange" /> Two roles
               </p>
               <h2 className="real-display mt-5 max-w-[760px] text-[clamp(2.2rem,5vw,4.4rem)] uppercase leading-[0.92] tracking-[-0.04em]">
                 Each role sees only <span className="font-serif-accent normal-case tracking-[-0.02em] text-orange">its own</span> workspace.
@@ -521,7 +513,7 @@ export function Landing() {
             </p>
           </Reveal>
 
-          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2">
             {ROLES.map((r, i) => {
               const Icon = r.icon;
               return (
@@ -577,8 +569,8 @@ export function Landing() {
               <div className="mt-9 space-y-0">
                 {[
                   { icon: ScanLine, title: "Live check-in desk", body: "Scan a gate pass or search by roll number. The count moves as students walk in." },
-                  { icon: BarChart3, title: "Bill and savings", body: "Meals × price + reservation fee + surplus claims. Compare it with a fixed booking." },
-                  { icon: Plug, title: "Swiggy menu import", body: "The kitchen connects Swiggy once. Its real menu becomes the event meal." },
+                  { icon: BarChart3, title: "Bill and savings", body: "Event meals × price + reservation fee. Student surplus purchases are separate. Compare it with a fixed booking." },
+                  { icon: Plug, title: "Swiggy MCP ordering", body: "The organiser connects Swiggy directly. Its real menu becomes the event meal, and real cart, coupon, payment and order tools run through the same MCP connection." },
                 ].map((f, i) => {
                   const Icon = f.icon;
                   return (
@@ -685,8 +677,8 @@ export function Landing() {
               Connected to <span className="font-serif-accent normal-case tracking-[-0.02em] text-orange">Swiggy</span>, not copy-pasted.
             </h2>
             <p className="mt-5 max-w-[480px] text-[14px] leading-relaxed text-ink-600">
-              The partner kitchen links its Swiggy account once with OAuth. FlexiFest uses Swiggy&apos;s MCP server to fetch real
-              addresses, search the kitchen and import its live menu. Organisers then build events around real dishes.
+              The organiser links their own Swiggy account once with OAuth. FlexiFest uses Swiggy&apos;s MCP server to fetch real
+              addresses, search restaurants, import live menus, build carts, apply coupons, fetch payment options, place real orders and track delivery.
             </p>
             <div className="mt-7 flex flex-wrap gap-2">
               {["OAuth 2.1 + PKCE", "Swiggy MCP", "Real menu import", "Tokens kept on the server"].map((tag) => (
@@ -699,9 +691,9 @@ export function Landing() {
 
           <div>
             {[
-              { n: "01", title: "Connect", body: "The kitchen owner signs in to Swiggy through a secure OAuth redirect from the dashboard." },
-              { n: "02", title: "Import", body: "Search for the kitchen, pick its address and pull the real menu with prices and dishes." },
-              { n: "03", title: "Publish", body: "The imported dish becomes the event meal. Students see exactly what the kitchen cooks." },
+              { n: "01", title: "Connect", body: "The organiser signs in to Swiggy through a secure OAuth redirect from the organiser workspace." },
+              { n: "02", title: "Import", body: "Search real restaurants near the saved address and pull a live menu with prices and dishes." },
+              { n: "03", title: "Order", body: "Build a live cart, apply coupons, choose a Swiggy payment option and place or track the real order." },
             ].map((step, i) => (
               <Reveal key={step.n} delay={i * 0.07}>
                 <div className="group grid grid-cols-[auto_1fr] gap-5 border-t border-line py-7 last:border-b last:border-line sm:gap-8">
@@ -741,26 +733,11 @@ export function Landing() {
                 Sign in with Google <ArrowUpRight className="size-4" />
               </Link>
               <p className="max-w-[320px] text-[12.5px] leading-relaxed text-ink/70">
-                First organiser and first partner kitchen can join without an invite code. Students join with any Google account.
+                Any signed-in Google user can join as an organiser or a student. No setup code or invite codes are needed.
               </p>
             </div>
           </Reveal>
 
-          {/* single demo entry, at the end of the landing page */}
-          <Reveal delay={0.1}>
-            <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-ink/20 py-6 sm:mt-20">
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="size-4 text-ink/70" />
-                <p className="text-[12.5px] text-ink/75">Want the 90-second pitch instead? The guided browser demo is still here.</p>
-              </div>
-              <Link
-                href="/demo"
-                className="inline-flex h-10 items-center gap-2 rounded-full border border-ink/35 px-5 text-[13px] font-semibold text-ink transition-colors hover:border-ink hover:bg-ink hover:text-ivory"
-              >
-                Open the demo <ArrowRight className="size-4" />
-              </Link>
-            </div>
-          </Reveal>
         </div>
       </section>
 
@@ -774,8 +751,8 @@ export function Landing() {
               <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ivory/40">by Swiggy</span>
             </div>
             <p className="mt-4 max-w-[440px] text-[11.5px] leading-relaxed text-ivory/45">
-              Flexible meal booking for campus events. Built on MongoDB, Google sign-in, a sandbox online checkout and Swiggy MCP.
-              Payments sit between the organiser and the partner kitchen.
+              Flexible meal booking for campus events. Built on MongoDB, Google sign-in, a sandbox checkout and Swiggy MCP.
+              Event bills and student surplus purchases are separate; Swiggy orders are placed directly by the organiser.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-[12px] text-ivory/55">

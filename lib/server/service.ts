@@ -3,6 +3,7 @@ import type {
   AckStatus,
   ActivityItem,
   AppState,
+  BookingStatus,
   CheckIn,
   EventStatus,
   FestEvent,
@@ -14,6 +15,8 @@ import type {
   Notification,
   Offer,
   Order,
+  OrderStatus,
+  RealRole,
   Role,
   Student,
 } from "@/lib/types";
@@ -23,8 +26,8 @@ import { makeToken, uid } from "@/lib/utils";
 import { googleConfigured } from "./auth";
 import { authSecretConfigured, encryptSecret, randomCode } from "./crypto";
 import { passExpiryForEvent, signCheckInPass, verifyCheckInPass } from "./pass";
-import type { PaymentDoc, InviteDoc, UserDoc } from "./collections";
-import type { RealInvite, RealMeta, RealPayment, RealSnapshot } from "@/lib/real/types";
+import type { PaymentDoc, UserDoc } from "./collections";
+import type { RealMeta, RealPayment, RealSnapshot } from "@/lib/real/types";
 import { isRole } from "@/lib/role";
 
 export class ActionError extends Error {}
@@ -172,17 +175,126 @@ async function getEvent(db: Db, eventId: string) {
 }
 
 function eventAudiences(event: EventDoc) {
-  return [audience("organiser", event.createdBy), audience("restaurant", event.restaurantId)];
+  return [audience("organiser", event.createdBy)];
+}
+
+/**
+ * Approved booking capacity. Events created before the booking workflow existed
+ * have no bookingStatus/approved* fields and are treated as already accepted
+ * at their requested quantities.
+ */
+export function approvedCapacity(event: EventDoc) {
+  const legacyAccepted =
+    event.bookingStatus === undefined &&
+    (event.status === "confirmed" || event.status === "locked" || event.status === "completed");
+  const accepted = event.bookingStatus === "accepted" || legacyAccepted;
+  if (!accepted) {
+    return { accepted: false, guaranteed: 0, flexible: 0, max: 0 };
+  }
+  const guaranteed = Math.max(0, event.approvedGuaranteed ?? event.guaranteedMeals);
+  const flexible = Math.max(0, event.approvedFlexible ?? event.flexibleCapacity);
+  return { accepted: true, guaranteed, flexible, max: guaranteed + flexible };
+}
+
+function bookingStatusOf(event: EventDoc): BookingStatus {
+  if (event.bookingStatus) return event.bookingStatus;
+  return event.status === "rejected"
+    ? "rejected"
+    : event.status === "confirmed" || event.status === "locked" || event.status === "completed"
+      ? "accepted"
+      : "requested";
+}
+
+/** Fill workflow fields on legacy rows before they reach the client. */
+function normalizeEvent(event: EventDoc): EventDoc {
+  const approved = approvedCapacity(event);
+  const legacy = event.bookingStatus === undefined;
+  return {
+    ...event,
+    description: event.description ?? "",
+    collectionLocation: event.collectionLocation ?? "",
+    prepDeadline: event.prepDeadline ?? `${event.date}T${event.lockDeadline}:00`,
+    bookingStatus: bookingStatusOf(event),
+    requestedGuaranteed: event.requestedGuaranteed ?? event.guaranteedMeals,
+    requestedFlexible: event.requestedFlexible ?? event.flexibleCapacity,
+    approvedGuaranteed: legacy ? approved.guaranteed : event.approvedGuaranteed ?? 0,
+    approvedFlexible: legacy ? approved.flexible : event.approvedFlexible ?? 0,
+    maxApprovedCapacity: legacy ? approved.max : event.maxApprovedCapacity ?? 0,
+    shortfall: event.shortfall ?? 0,
+  };
+}
+
+const PAID_ORDER_STATUSES: OrderStatus[] = ["paid", "preparing", "ready", "collected", "redeemed", "valid"];
+
+function isPaidOrderStatus(status: OrderStatus | undefined) {
+  return Boolean(status && PAID_ORDER_STATUSES.includes(status));
+}
+
+/** Generic short-lived DB lock so offer release and checkout transitions never race. */
+async function withDbLock<T>(db: Db, key: string, work: () => Promise<T>): Promise<T> {
+  const locks = db.collection<{ _id: string; at: string }>("payment_locks");
+  let locked = false;
+  for (let attempt = 0; attempt < 2 && !locked; attempt++) {
+    try {
+      await locks.insertOne({ _id: key, at: now() });
+      locked = true;
+    } catch {
+      const existing = await locks.findOne({ _id: key });
+      if (existing && Date.now() - new Date(existing.at).getTime() > 30_000) {
+        await locks.deleteOne({ _id: key });
+      } else {
+        throw new ActionError("This operation is already in progress. Try again in a moment.");
+      }
+    }
+  }
+  if (!locked) throw new ActionError("This operation is already in progress. Try again in a moment.");
+  try {
+    return await work();
+  } finally {
+    await locks.deleteOne({ _id: key }).catch(() => undefined);
+  }
+}
+
+/** Release a reserved offer slot and mark the pending order cancelled/failed. */
+async function releasePendingOrder(db: Db, order: OrderDoc, status: OrderStatus = "cancelled") {
+  const changed = await db.collection<OrderDoc>("orders").updateOne(
+    { _id: order._id, status: "pending" },
+    { $set: { status } },
+  );
+  if (changed.modifiedCount !== 1) return false;
+  const offer = await db.collection<OfferDoc>("offers").findOneAndUpdate(
+    { _id: order.offerId },
+    { $inc: { slotsRemaining: 1 } },
+    { returnDocument: "after" },
+  );
+  if (offer && offer.status === "sold-out" && offer.slotsRemaining > 0) {
+    const event = await getEvent(db, order.eventId);
+    const stillOpen = new Date(offer.expiresAt).getTime() > Date.now() && (!event?.prepDeadline || new Date(event.prepDeadline).getTime() > Date.now());
+    if (stillOpen) await db.collection<OfferDoc>("offers").updateOne({ _id: offer._id }, { $set: { status: "live" } });
+  }
+  return true;
+}
+
+/** Release reservations whose payment window expired. Called before inventory reads/writes. */
+async function expirePendingOrders(db: Db, offerId?: string) {
+  const filter: Filter<OrderDoc> = {
+    status: "pending",
+    reservedUntil: { $lte: now() },
+    ...(offerId ? { offerId } : {}),
+  };
+  const stale = await db.collection<OrderDoc>("orders").find(filter).limit(50).toArray();
+  for (const order of stale) {
+    await releasePendingOrder(db, order, "cancelled");
+  }
 }
 
 export async function eventDue(db: Db, event: EventDoc) {
   if (event.status !== "locked" && event.status !== "completed") return 0;
-  const base = (event.finalQuantity ?? event.guaranteedMeals) * event.mealPrice + event.reservationFee;
-  const claimAgg = await db
-    .collection<OrderDoc>("orders")
-    .aggregate<{ total: number }>([{ $match: { eventId: event._id } }, { $group: { _id: null, total: { $sum: "$amount" } } }])
-    .toArray();
-  return base + (claimAgg[0]?.total ?? 0);
+  // Event invoice only: agreed final event meals + reservation fee.
+  // Student surplus purchases are separate transactions and never added here.
+  const approved = approvedCapacity(event);
+  const finalMeals = event.finalQuantity ?? approved.guaranteed; 
+  return Math.max(0, finalMeals) * event.mealPrice + event.reservationFee;
 }
 
 export async function paidTotal(db: Db, eventId: string) {
@@ -198,26 +310,40 @@ async function getSwiggyConnection(db: Db, userId: string) {
 }
 
 export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot> {
-  const role: Role = user.activeRole ?? user.roles[0] ?? "student";
+  // Only the two real roles exist. Legacy restaurant accounts have no workspace to open.
+  const role: RealRole =
+    user.activeRole === "organiser" || user.activeRole === "student"
+      ? user.activeRole
+      : user.roles.includes("organiser")
+        ? "organiser"
+        : user.roles.includes("student")
+          ? "student"
+          : "student";
   const campus = user.profile.campus || CAMPUSES[0];
 
   const eventFilter: Filter<EventDoc> =
     role === "organiser"
       ? { createdBy: user._id }
-      : role === "restaurant"
-        ? { restaurantId: user.restaurantId ?? "__none__" }
-        : {
-            $or: [
-              { campus, status: { $ne: "draft" } },
-              { registeredStudentIds: user._id },
-              { confirmedStudentIds: user._id },
-            ],
-          };
+      : {
+          $or: [
+            { campus, status: { $in: ["confirmed", "locked", "completed"] } },
+            { registeredStudentIds: user._id },
+            { confirmedStudentIds: user._id },
+          ],
+        };
 
-  const events = await db.collection<EventDoc>("events").find(eventFilter).sort({ date: 1, createdAt: 1 }).toArray();
+  const rawEvents = await db.collection<EventDoc>("events").find(eventFilter).sort({ date: 1, createdAt: 1 }).toArray();
+  const events = rawEvents.map(normalizeEvent) as EventDoc[];
   const eventIds = events.map((e) => e._id);
 
-  const restaurantFilter = role === "restaurant" ? { _id: user.restaurantId ?? "__none__" } : {};
+  // Defensive: release unpaid reservations that have expired so inventory is accurate.
+  await expirePendingOrders(db);
+
+  const eventRestaurantIds = [...new Set(events.map((e) => e.restaurantId).filter(Boolean))];
+  const restaurantFilter: Filter<RestaurantDoc> =
+    role === "organiser"
+      ? { $or: [{ ownerUserId: user._id }, ...(eventRestaurantIds.length ? [{ _id: { $in: eventRestaurantIds } }] : [])] }
+      : { _id: { $in: eventRestaurantIds } };
   const allRestaurants = await db.collection<RestaurantDoc>("restaurants").find(restaurantFilter).toArray();
   const restaurants = allRestaurants.map((r) => ({
     id: r._id,
@@ -238,19 +364,8 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
   if (role === "student") {
     students = [toStudent(user, true)];
   } else {
-    // Only people who touch this workspace: registered students for organisers,
-    // and checked-in or claiming students for the partner kitchen.
-    let participantIds: string[] = [];
-    if (role === "organiser") {
-      participantIds = [...new Set(events.flatMap((e) => e.registeredStudentIds))];
-    } else {
-      const [checkinRows, ticketRows, orderRows] = await Promise.all([
-        db.collection<CheckInDoc>("checkins").find({ eventId: { $in: eventIds } }).project<{ studentId: string }>({ studentId: 1 }).toArray(),
-        db.collection<TicketDoc>("tickets").find({ eventId: { $in: eventIds } }).project<{ studentId: string }>({ studentId: 1 }).toArray(),
-        db.collection<OrderDoc>("orders").find({ eventId: { $in: eventIds } }).project<{ studentId: string }>({ studentId: 1 }).toArray(),
-      ]);
-      participantIds = [...new Set([...checkinRows, ...ticketRows, ...orderRows].map((r) => r.studentId))];
-    }
+    // Organisers only see students who registered for one of their own events.
+    let participantIds: string[] = [...new Set(events.flatMap((e) => e.registeredStudentIds))];
     participantIds = participantIds.filter((id) => id !== user._id).slice(0, 1000);
     const studentUsers = participantIds.length
       ? await db.collection<UserDoc>("users").find({ _id: { $in: participantIds } }).sort({ name: 1 }).toArray()
@@ -276,8 +391,13 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
     .find(role === "student" ? { studentId: user._id } : { eventId: { $in: eventIds } })
     .sort({ createdAt: -1 })
     .toArray();
+  // Expose offers as expired once their deadline passes (read-side consistency).
+  const nowMs = Date.now();
+  const visibleOffers = offers.map((o) =>
+    o.status === "live" && new Date(o.expiresAt).getTime() <= nowMs ? { ...o, status: "expired" as const } : o,
+  );
 
-  const scope = role === "restaurant" ? user.restaurantId ?? "__none__" : user._id;
+  const scope = user._id;
   const aud = audience(role, scope);
   const activityDocs = await db.collection<ActivityDoc>("activity").find({ audience: aud }).sort({ at: -1 }).limit(60).toArray();
   const notificationDocs = await db
@@ -290,11 +410,6 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
     role === "student"
       ? []
       : await db.collection<PaymentDoc>("payments").find({ eventId: { $in: eventIds } }).sort({ at: -1 }).toArray();
-  const invites =
-    role === "organiser"
-      ? await db.collection<InviteDoc>("invites").find({ createdBy: user._id }).sort({ createdAt: -1 }).toArray()
-      : [];
-
   const swiggy = await getSwiggyConnection(db, user._id);
 
   // Signed gate passes exist only for the student's own confirmed registrations.
@@ -309,7 +424,10 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
 
   const MASKED_TOKEN = "FF-••••••";
   const stateTickets = role === "student" ? tickets : tickets.map((t) => (t.status === "valid" ? { ...t, token: MASKED_TOKEN } : t));
-  const stateOrders = role === "student" ? orders : orders.map((o) => (o.status === "valid" ? { ...o, token: MASKED_TOKEN } : o));
+  const stateOrders =
+    role === "student"
+      ? orders
+      : orders.map((o) => (o.status === "valid" || isPaidOrderStatus(o.status) ? { ...o, token: MASKED_TOKEN } : o));
 
   const state: AppState = {
     role,
@@ -322,7 +440,7 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
     events,
     checkIns: checkins,
     tickets: stateTickets,
-    offers,
+    offers: visibleOffers,
     orders: stateOrders,
     activity: activityDocs,
     notifications: notificationDocs.map((n) => ({
@@ -343,8 +461,8 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
       email: user.email,
       name: user.name,
       picture: user.picture,
-      roles: user.roles,
-      activeRole: user.activeRole,
+      roles: user.roles.filter((r): r is RealRole => r === "organiser" || r === "student"),
+      activeRole: role,
       restaurantId: user.restaurantId ?? null,
       campus,
     },
@@ -369,16 +487,6 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
       reference: p.reference,
       at: p.at,
       confirmedAt: p.confirmedAt ?? null,
-    })),
-    invites: invites.map<RealInvite>((i) => ({
-      id: i._id,
-      code: i.code,
-      role: i.role,
-      note: i.note,
-      usedBy: i.usedBy ?? null,
-      usedAt: i.usedAt ?? null,
-      expiresAt: i.expiresAt,
-      createdAt: i.createdAt,
     })),
     meta,
   };
@@ -439,95 +547,12 @@ export async function completeOnboarding(db: Db, user: UserDoc, input: Onboardin
     nextProfile.year = year;
     nextProfile.campus = CAMPUSES.includes(str(profile.campus, 80)) ? str(profile.campus, 80) : CAMPUSES[0];
   } else {
-    const alreadyHas = user.roles.includes(role);
-    if (!alreadyHas) {
-      let allowed = false;
-      const existingCount =
-        role === "organiser"
-          ? await db.collection<UserDoc>("users").countDocuments({ roles: "organiser" })
-          : await db.collection<RestaurantDoc>("restaurants").countDocuments({});
-
-      if (existingCount === 0) {
-        // First account of its kind: needs the server setup code, never open to the public.
-        const expected = (process.env.SETUP_CODE || "").trim();
-        if (!expected) {
-          throw new ActionError("First-account setup is locked. Ask the server admin to set SETUP_CODE.");
-        }
-        const given = str(input.setupCode, 80);
-        const { safeEqual } = await import("./crypto");
-        if (!given || !safeEqual(given, expected)) {
-          throw new ActionError("Setup code is not correct. Ask the admin for the first-account setup code.");
-        }
-        try {
-          await db.collection<{ _id: string; usedBy: string; at: string }>("setup_locks").insertOne({ _id: role, usedBy: user._id, at: now() });
-          allowed = true;
-        } catch {
-          throw new ActionError(
-            role === "organiser"
-              ? "An organiser account already exists. Ask an existing organiser for an invite code."
-              : "A partner kitchen already exists. Ask the organiser for an invite code.",
-          );
-        }
-      } else {
-        const code = str(input.inviteCode, 40).toUpperCase();
-        if (code) {
-          const invite = await db.collection<InviteDoc>("invites").findOne({
-            code,
-            role,
-            $or: [{ usedBy: { $exists: false } }, { usedBy: null }],
-          });
-          if (!invite) throw new ActionError("Invite code is not valid, already used, or for another role.");
-          if (new Date(invite.expiresAt).getTime() <= Date.now()) throw new ActionError("Invite code has expired.");
-          const claimed = await db.collection<InviteDoc>("invites").updateOne(
-            { _id: invite._id, $or: [{ usedBy: { $exists: false } }, { usedBy: null }] },
-            { $set: { usedBy: user._id, usedAt: now() } },
-          );
-          if (claimed.modifiedCount !== 1) throw new ActionError("Invite code was already used.");
-          allowed = true;
-        }
-        if (!allowed) {
-          throw new ActionError(
-            role === "organiser"
-              ? "An organiser invite code is needed. Ask an existing organiser for one."
-              : "A partner invite code is needed. Ask the organiser for one.",
-          );
-        }
-      }
-    }
-
-    if (role === "restaurant") {
-      const name = str(profile.restaurantName, 80);
-      const area = str(profile.area, 80);
-      const cuisine = str(profile.cuisine, 80) || "Multi-cuisine";
+    // Organiser onboarding: any signed-in Google user can add the organiser role.
+    // No shared setup code or invite codes are required.
+    nextProfile.campus = CAMPUSES.includes(str(profile.campus, 80)) ? str(profile.campus, 80) : CAMPUSES[0];
+    if (!user.roles.includes("organiser")) {
       const phone = str(profile.phone, 20);
-      if (!user.restaurantId) {
-        if (!name || !area || !phone) throw new ActionError("Add the kitchen name, area and phone.");
-        const restaurantId = uid("rest");
-        const doc: RestaurantDoc = {
-          _id: restaurantId,
-          ownerUserId: user._id,
-          name,
-          area,
-          cuisine,
-          rating: 0,
-          prepMinutes: 25,
-          maxExtraCapacity: 20,
-          phone,
-          manager: user.name,
-          image: "/food/veg-meal-box.jpg",
-          menu: [],
-          createdAt: now(),
-        };
-        await db.collection<RestaurantDoc>("restaurants").insertOne(doc);
-        user.restaurantId = restaurantId;
-      }
-      nextProfile.phone = phone || user.profile.phone;
-    } else {
-      nextProfile.campus = CAMPUSES.includes(str(profile.campus, 80)) ? str(profile.campus, 80) : CAMPUSES[0];
-      if (!user.roles.includes("organiser")) {
-        const phone = str(profile.phone, 20);
-        if (phone) nextProfile.phone = phone;
-      }
+      if (phone) nextProfile.phone = phone;
     }
   }
 
@@ -683,8 +708,11 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (role !== "organiser") throw new ActionError("Only organisers can create events.");
       const restaurantId = str(p.restaurantId, 60);
       const restaurant = await db.collection<RestaurantDoc>("restaurants").findOne({ _id: restaurantId });
-      if (!restaurant) throw new ActionError("Choose a partner kitchen.");
+      if (!restaurant || restaurant.ownerUserId !== user._id) {
+        throw new ActionError("Choose one of your kitchens. Connect Swiggy and import a restaurant first.");
+      }
       const name = str(p.name, 120);
+      const description = str(p.description, 240);
       const date = isoDate(p.date);
       const mealName = str(p.mealName, 80);
       if (!name || !date || !mealName) throw new ActionError("Event name, date and meal name are required.");
@@ -707,17 +735,43 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const collectionTime = hhmm(p.collectionTime, "13:00");
       const campus = CAMPUSES.includes(str(p.campus, 80)) ? str(p.campus, 80) : CAMPUSES[0];
       const mealType = p.mealType === "Non-veg" || p.mealType === "Mixed" ? p.mealType : "Veg";
+      const collectionLocation = str(p.collectionLocation, 140);
+      // Final preparation cutoff: explicit datetime, else the lock deadline on the event date.
+      const defaultPrep = `${date}T${lockDeadline}:00`;
+      const prepRaw = str(p.prepDeadline, 40);
+      const prepDate = prepRaw ? new Date(prepRaw) : new Date(defaultPrep);
+      if (Number.isNaN(prepDate.getTime())) throw new ActionError("Enter a valid preparation cutoff time.");
+      if (prepDate.getTime() <= Date.now()) throw new ActionError("Preparation cutoff must be in the future.");
+      const prepDeadline = prepDate.toISOString();
+      if (new Date(`${date}T${lockDeadline}:00`).getTime() > prepDate.getTime()) {
+        throw new ActionError("The reservation deadline must be before the preparation cutoff.");
+      }
+      const maxExposure = (guaranteedMeals + flexibleCapacity) * mealPrice + reservationFee;
+      const rawBudget = p.spendingLimit === undefined || p.spendingLimit === null || p.spendingLimit === "" ? NaN : num(p.spendingLimit, NaN);
+      if (Number.isFinite(rawBudget)) {
+        if (rawBudget < guaranteedMeals * mealPrice + reservationFee) {
+          throw new ActionError("Your maximum food budget does not cover the guaranteed meals and reservation fee.");
+        }
+      }
+      const spendingLimit = Number.isFinite(rawBudget) ? Math.max(0, Math.round(rawBudget)) : maxExposure;
       let menuItems: MenuItem[] = [];
       if (Array.isArray(p.menuItems)) {
         menuItems = p.menuItems
           .map((m) => (m && typeof m === "object" ? (m as Record<string, unknown>) : null))
           .filter((m): m is Record<string, unknown> => Boolean(m))
-          .map((m) => ({ name: str(m.name, 80), type: m.type === "Non-veg" ? ("Non-veg" as const) : ("Veg" as const) }))
+          .map((m) => {
+            const price = num(m.price, NaN);
+            return {
+              name: str(m.name, 80),
+              type: m.type === "Non-veg" ? ("Non-veg" as const) : ("Veg" as const),
+              ...(Number.isFinite(price) && price > 0 ? { price: Math.round(price) } : {}),
+            };
+          })
           .filter((m) => m.name)
           .slice(0, 20);
       }
       if (menuItems.length === 0 && restaurant.menu?.length) {
-        menuItems = restaurant.menu.slice(0, 12).map((m) => ({ name: m.name, type: m.type }));
+        menuItems = restaurant.menu.slice(0, 12).map((m) => ({ name: m.name, type: m.type, ...(m.price ? { price: m.price } : {}) }));
       }
       const forecast: Forecast = buildForecast({
         registrations: expectedRegistrations,
@@ -735,6 +789,7 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
         id,
         createdBy: user._id,
         name,
+        description,
         category,
         campus,
         date,
@@ -749,12 +804,21 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
         flexibleCapacity,
         mealPrice,
         reservationFee,
-        spendingLimit: Math.max(0, int(p.spendingLimit, mealPrice * (guaranteedMeals + flexibleCapacity))),
+        spendingLimit,
         collectionTime,
         lockDeadline,
+        prepDeadline,
+        collectionLocation,
         restaurantId,
         menuItems,
-        status: "confirmed" as EventStatus,
+        status: "requested" as EventStatus,
+        bookingStatus: "requested" as BookingStatus,
+        requestedGuaranteed: guaranteedMeals,
+        requestedFlexible: flexibleCapacity,
+        approvedGuaranteed: 0,
+        approvedFlexible: 0,
+        maxApprovedCapacity: 0,
+        shortfall: 0,
         restaurantAck: "awaiting",
         finalQuantity: null,
         lockedAt: null,
@@ -770,15 +834,76 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       await logActivity(db, eventAudiences(doc), {
         role: "organiser",
         kind: "event",
-        text: `New booking created — ${doc.name}`,
-        meta: `${doc.guaranteedMeals} guaranteed + ${doc.flexibleCapacity} flexible`,
+        text: `Booking request created — ${doc.name}`,
+        meta: `${guaranteedMeals} guaranteed + ${flexibleCapacity} flexible · confirm it in Event bookings`,
       });
-      await notify(db, [audience("restaurant", restaurantId), audience("organiser", user._id)], {
-        title: "Booking sent to kitchen",
-        body: `${doc.name} is confirmed with ${doc.guaranteedMeals} guaranteed + ${doc.flexibleCapacity} flexible meals.`,
-        tone: "success",
+      return { message: `${doc.name} booking request created. Confirm it to open student registration.`, data: { eventId: id } };
+    }
+
+    case "bookingDecision": {
+      if (role !== "organiser") throw new ActionError("Only the organiser can accept or reject a booking request.");
+      const event = await getEvent(db, str(p.eventId, 60));
+      if (!event) throw new ActionError("Event not found.");
+      if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
+      const current = bookingStatusOf(event);
+      if (current !== "requested") {
+        throw new ActionError(current === "accepted" ? "This booking was already accepted." : "This booking was already rejected.");
+      }
+      const decision = p.decision === "accept" ? "accept" : p.decision === "reject" ? "reject" : "";
+      if (!decision) throw new ActionError("Choose accept or reject for the booking.");
+      if (decision === "reject") {
+        const result = await db.collection<EventDoc>("events").findOneAndUpdate(
+          { _id: event._id, bookingStatus: "requested" },
+          { $set: { bookingStatus: "rejected", status: "rejected" } },
+          { returnDocument: "after" },
+        );
+        if (!result) throw new ActionError("This booking was already processed.");
+        await logActivity(db, eventAudiences(event), {
+          role: "organiser",
+          kind: "event",
+          text: `Booking rejected — ${event.name}`,
+          meta: "Closed for registration",
+        });
+        return { message: "Booking rejected." };
+      }
+      const requestedG = event.requestedGuaranteed ?? event.guaranteedMeals;
+      const requestedF = event.requestedFlexible ?? event.flexibleCapacity;
+      const revisedG = p.guaranteedMeals === undefined ? requestedG : int(p.guaranteedMeals, requestedG);
+      const revisedF = p.flexibleCapacity === undefined ? requestedF : int(p.flexibleCapacity, requestedF);
+      if (revisedG < 1 || revisedF < 0) throw new ActionError("Approved capacity must include at least one guaranteed meal.");
+      if (revisedG > requestedG || revisedF > requestedF) {
+        throw new ActionError(`Approved capacity cannot exceed the requested quantity (${requestedG} guaranteed + ${requestedF} flexible).`);
+      }
+      const result = await db.collection<EventDoc>("events").findOneAndUpdate(
+        { _id: event._id, bookingStatus: "requested" },
+        {
+          $set: {
+            bookingStatus: "accepted",
+            status: "confirmed",
+            guaranteedMeals: revisedG,
+            flexibleCapacity: revisedF,
+            approvedGuaranteed: revisedG,
+            approvedFlexible: revisedF,
+            maxApprovedCapacity: revisedG + revisedF,
+            restaurantAck: "awaiting",
+          },
+        },
+        { returnDocument: "after" },
+      );
+      if (!result) throw new ActionError("This booking was already processed.");
+      const revised = revisedG !== requestedG || revisedF !== requestedF;
+      await logActivity(db, eventAudiences(event), {
+        role: "organiser",
+        kind: "ack",
+        text: revised
+          ? `Booking accepted with revised capacity — ${revisedG} guaranteed + ${revisedF} flexible`
+          : `Booking accepted — ${revisedG} guaranteed + ${revisedF} flexible`,
+        meta: `${event.name} · registration can open`,
       });
-      return { message: `${doc.name} created.`, data: { eventId: id } };
+      return {
+        message: `Booking accepted for ${revisedG} guaranteed + ${revisedF} flexible meals.`,
+        data: { approvedGuaranteed: revisedG, approvedFlexible: revisedF, maxApprovedCapacity: revisedG + revisedF },
+      };
     }
 
     case "lock": {
@@ -786,78 +911,100 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const event = await getEvent(db, str(p.eventId, 60));
       if (!event) throw new ActionError("Event not found.");
       if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
+      const booking = bookingStatusOf(event);
+      if (booking !== "accepted") throw new ActionError("Confirm the booking before locking the final count.");
       if (event.status !== "confirmed") throw new ActionError("This event is already locked or closed.");
+      const approved = approvedCapacity(event);
       const lunch = await db.collection<CheckInDoc>("checkins").countDocuments({ eventId: event.id, meal: "collect" });
-      const requested = int(p.quantity, event.guaranteedMeals);
-      const quantity = Math.max(event.guaranteedMeals, Math.min(requested, event.guaranteedMeals + event.flexibleCapacity));
-      const missed = Boolean(p.missed);
-      const shortfall = Math.max(0, lunch - quantity);
-      await db.collection<EventDoc>("events").updateOne(
+      // Final quantity is computed on the server from real demand, never trusted from the client:
+      // max(guaranteed, eligible meal requests), capped at the kitchen-approved capacity.
+      const uncapped = Math.max(approved.guaranteed, lunch);
+      const quantity = Math.min(uncapped, approved.max);
+      const shortfall = Math.max(0, lunch - approved.max);
+      if (shortfall > 0 && p.acceptShortfall !== true) {
+        throw new ActionError(
+          `Demand (${lunch}) exceeds the approved capacity (${approved.max}). Confirm a shortfall of ${shortfall} meal(s) to continue, or revise the booking capacity.`,
+        );
+      }
+      const at = now();
+      const updated = await db.collection<EventDoc>("events").findOneAndUpdate(
         { _id: event._id, status: "confirmed" },
         {
           $set: {
             status: "locked",
             finalQuantity: quantity,
-            lockedAt: now(),
+            lockedAt: at,
             restaurantAck: "awaiting",
-            deadlineMissed: missed,
+            deadlineMissed: false,
+            shortfall,
           },
         },
+        { returnDocument: "after" },
       );
+      if (!updated) throw new ActionError("This event is already locked or closed.");
       await logActivity(db, eventAudiences(event), {
         role: "organiser",
-        kind: missed ? "shortfall" : "lock",
-        text: missed ? `Deadline missed — guaranteed quantity ${quantity} honoured` : `Final quantity locked at ${quantity} meals`,
-        meta: missed ? `Potential shortfall of ${shortfall} meals` : `${event.name} · sent to kitchen`,
+        kind: shortfall > 0 ? "shortfall" : "lock",
+        text: shortfall > 0 ? `Final count locked at ${quantity} with a shortfall of ${shortfall}` : `Final quantity locked at ${quantity} meals`,
+        meta: `${event.name} · ${lunch} eligible meal request${lunch === 1 ? "" : "s"} · ${approved.guaranteed} guaranteed`,
       });
-      await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
-        title: missed ? "Deadline missed" : "Final quantity locked",
-        body: missed
-          ? `Only ${quantity} guaranteed meals are committed. ${shortfall} students may miss lunch.`
-          : `Final count locked at ${quantity} meals for ${event.name}. The kitchen must acknowledge next.`,
-        tone: missed ? "warn" : "success",
+      await notify(db, [audience("organiser", user._id)], {
+        title: "Final quantity locked",
+        body:
+          shortfall > 0
+            ? `Final count locked at ${quantity} meals (approved max ${approved.max}). ${shortfall} meal requests exceed approved capacity.`
+            : `Final count locked at ${quantity} meals for ${event.name}. Acknowledge the final count in Event bookings.`,
+        tone: shortfall > 0 ? "warn" : "success",
       });
-      return { message: `Final quantity locked at ${quantity} meals.` };
+      return { message: `Final quantity locked at ${quantity} meals.`, data: { finalQuantity: quantity, shortfall } };
     }
 
     case "ack": {
-      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can acknowledge the final order.");
+      if (role !== "organiser") throw new ActionError("Only the organiser can acknowledge the final order.");
       const event = await getEvent(db, str(p.eventId, 60));
       if (!event) throw new ActionError("Event not found.");
-      if (event.restaurantId !== user.restaurantId) throw new ActionError("This booking belongs to another kitchen.");
+      if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
       if (event.status !== "locked" && event.status !== "completed") throw new ActionError("The organiser has not locked the count yet.");
       const ack: AckStatus = p.ack === "accepted" ? "accepted" : p.ack === "cannot-fulfil" ? "cannot-fulfil" : "awaiting";
       if (ack === "awaiting") throw new ActionError("Choose accepted or cannot fulfil.");
-      await db.collection<EventDoc>("events").updateOne({ _id: event._id }, { $set: { restaurantAck: ack } });
-      const restaurant = await db.collection<RestaurantDoc>("restaurants").findOne({ _id: event.restaurantId });
+      const updated = await db.collection<EventDoc>("events").findOneAndUpdate(
+        { _id: event._id, restaurantAck: "awaiting" },
+        { $set: { restaurantAck: ack } },
+        { returnDocument: "after" },
+      );
+      if (!updated) throw new ActionError("This final order was already acknowledged. Refresh before trying again.");
       await logActivity(db, eventAudiences(event), {
-        role: "restaurant",
+        role: "organiser",
         kind: "ack",
         text:
           ack === "accepted"
-            ? `${restaurant?.name ?? "Kitchen"} accepted ${event.finalQuantity ?? event.guaranteedMeals} meals`
-            : `${restaurant?.name ?? "Kitchen"} flagged the quantity as not fulfil-able`,
+            ? `Final order accepted — ${event.finalQuantity ?? event.guaranteedMeals} meals`
+            : `Final order flagged as not fulfil-able — ${event.finalQuantity ?? event.guaranteedMeals} meals`,
         meta: `${event.name} · final order acknowledgement`,
       });
-      await notify(db, [audience("organiser", event.createdBy)], {
-        title: ack === "accepted" ? "Restaurant acknowledged the order" : "Restaurant cannot fulfil the quantity",
-        body:
-          ack === "accepted"
-            ? `Preparation starts for ${event.finalQuantity ?? event.guaranteedMeals} meals.`
-            : "Call the kitchen to renegotiate the count before the preparation window.",
-        tone: ack === "accepted" ? "success" : "warn",
-      });
-      return { message: ack === "accepted" ? "Final order accepted." : "Shortfall flagged to the organiser." };
+      return { message: ack === "accepted" ? "Final order accepted." : "Shortfall flagged. Renegotiate the count before the preparation window." };
     }
 
     case "kitchen": {
-      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can update the kitchen queue.");
+      if (role !== "organiser") throw new ActionError("Only the organiser can update the kitchen queue.");
       const event = await getEvent(db, str(p.eventId, 60));
       if (!event) throw new ActionError("Event not found.");
-      if (event.restaurantId !== user.restaurantId) throw new ActionError("This booking belongs to another kitchen.");
+      if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
       const status = p.status as KitchenStatus;
       if (!["awaiting", "preparing", "ready", "completed"].includes(status)) throw new ActionError("Invalid kitchen status.");
       await db.collection<EventDoc>("events").updateOne({ _id: event._id }, { $set: { kitchenStatus: status } });
+      // Paid student purchases follow the kitchen queue for pickup preparation.
+      if (status === "preparing") {
+        await db.collection<OrderDoc>("orders").updateMany(
+          { eventId: event.id, status: { $in: ["paid", "valid"] } },
+          { $set: { status: "preparing" } },
+        );
+      } else if (status === "ready") {
+        await db.collection<OrderDoc>("orders").updateMany(
+          { eventId: event.id, status: { $in: ["paid", "preparing", "valid"] } },
+          { $set: { status: "ready" } },
+        );
+      }
       const labels: Record<KitchenStatus, string> = {
         awaiting: "Awaiting preparation",
         preparing: "Preparing",
@@ -865,7 +1012,7 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
         completed: "Completed",
       };
       await logActivity(db, eventAudiences(event), {
-        role: "restaurant",
+        role: "organiser",
         kind: "event",
         text: `Kitchen queue updated — ${labels[status]}`,
         meta: event.name,
@@ -874,102 +1021,121 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
     }
 
     case "createOffer": {
-      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can release surplus capacity.");
-      const event = await getEvent(db, str(p.eventId, 60));
+      if (role !== "organiser") throw new ActionError("Only the organiser can release surplus capacity.");
+      const eventId = str(p.eventId, 60);
+      const event = await getEvent(db, eventId);
       if (!event) throw new ActionError("Event not found.");
-      if (event.restaurantId !== user.restaurantId) throw new ActionError("This booking belongs to another kitchen.");
+      if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
       if (event.status !== "locked" && event.status !== "completed") {
         throw new ActionError("Capacity release unlocks after the organiser locks the final count.");
       }
-      const slots = Math.max(1, int(p.slots, 0));
+      const approved = approvedCapacity(event);
+      const prepDeadline = event.prepDeadline ?? `${event.date}T${event.lockDeadline}:00`;
+      if (new Date(prepDeadline).getTime() <= Date.now()) {
+        throw new ActionError("The preparation cutoff has passed. Surplus offers can no longer be released.");
+      }
+      const slots = int(p.slots, 0);
       const price = Math.max(1, int(p.price, 0));
       if (!Number.isInteger(slots) || slots < 1) throw new ActionError("Enter at least 1 slot.");
       if (price > event.mealPrice) throw new ActionError(`Discounted price cannot exceed ₹${event.mealPrice}.`);
       const pickupStart = hhmm(p.pickupStart, "13:15");
       const pickupEnd = hhmm(p.pickupEnd, "14:00");
       if (pickupEnd <= pickupStart) throw new ActionError("Pickup end must be after pickup start.");
-      const expiresAt = str(p.expiresAt, 40);
-      if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) throw new ActionError("Expiry must be in the future.");
-      const reserved = event.guaranteedMeals + event.flexibleCapacity;
-      const lunch = await db.collection<CheckInDoc>("checkins").countDocuments({ eventId: event.id, meal: "collect" });
-      const requirement =
-        event.status === "locked" || event.status === "completed"
-          ? event.finalQuantity ?? event.guaranteedMeals
-          : Math.max(event.guaranteedMeals, Math.min(lunch, reserved));
-      const unused = Math.max(0, reserved - requirement);
-      const existingOffers = await db.collection<OfferDoc>("offers").find({ eventId: event.id }).toArray();
-      const released = existingOffers
-        .filter((o) => o.releasedFromCapacity && o.status !== "declined")
-        .reduce((sum, o) => sum + o.slots, 0);
-      const releasable = Math.max(0, unused - released);
-      if (slots > releasable) throw new ActionError(`Only ${releasable} unused slots are available.`);
-      const mealType: Offer["mealType"] = p.mealType === "Non-veg" ? "Non-veg" : "Veg";
-      const title = str(p.title, 90) || `${event.mealName} · ${slots} surplus slots`;
-      const id = uid("off");
-      const doc: OfferDoc = {
-        _id: id,
-        id,
-        eventId: event.id,
-        restaurantId: event.restaurantId,
-        title,
-        mealType,
-        description: str(p.description, 200) || "Surplus meal released by the partner kitchen for this event.",
-        originalPrice: event.mealPrice,
-        price,
-        slots,
-        slotsRemaining: slots,
-        pickupStart,
-        pickupEnd,
-        expiresAt: new Date(expiresAt).toISOString(),
-        status: "pending",
-        createdAt: now(),
-        image: event.image,
-        releasedFromCapacity: true,
-      };
-      await db.collection<OfferDoc>("offers").insertOne(doc);
-      await logActivity(db, eventAudiences(event), {
-        role: "restaurant",
-        kind: "offer",
-        text: `Surplus offer staged — ${slots} slots at ₹${price}`,
-        meta: `${event.name} · awaiting approval`,
+      const expiresRaw = str(p.expiresAt, 40);
+      const expiresMs = new Date(expiresRaw).getTime();
+      if (!expiresRaw || Number.isNaN(expiresMs) || expiresMs <= Date.now()) throw new ActionError("Expiry must be in the future.");
+      if (expiresMs > new Date(prepDeadline).getTime()) throw new ActionError("Offer expiry must be before the kitchen preparation cutoff.");
+
+      // Only unused flexible capacity can be resold: approvedFlexible - additional event meals.
+      const finalQty = event.finalQuantity ?? approved.guaranteed;
+      const additionalEventMeals = Math.max(0, finalQty - approved.guaranteed);
+      const unusedFlexible = Math.max(0, approved.flexible - additionalEventMeals);
+
+      return withDbLock(db, `offer:${eventId}`, async () => {
+        const existingOffers = await db.collection<OfferDoc>("offers").find({ eventId }).toArray();
+        const released = existingOffers
+          .filter((o) => o.releasedFromCapacity && o.status !== "declined")
+          .reduce((sum, o) => sum + o.slots, 0);
+        const releasable = Math.max(0, unusedFlexible - released);
+        if (slots > releasable) throw new ActionError(`Only ${releasable} unused flexible slots are available.`);
+        const mealType: Offer["mealType"] = p.mealType === "Non-veg" ? "Non-veg" : "Veg";
+        const title = str(p.title, 90) || `${event.mealName} · ${slots} surplus slots`;
+        const id = uid("off");
+        const doc: OfferDoc = {
+          _id: id,
+          id,
+          eventId: event.id,
+          restaurantId: event.restaurantId,
+          title,
+          mealType,
+          description: str(p.description, 200) || "Unused kitchen preparation capacity released for campus students at a discount.",
+          originalPrice: event.mealPrice,
+          price,
+          slots,
+          slotsRemaining: slots,
+          pickupStart,
+          pickupEnd,
+          expiresAt: new Date(expiresMs).toISOString(),
+          status: "pending",
+          createdAt: now(),
+          image: event.image,
+          releasedFromCapacity: true,
+        };
+        await db.collection<OfferDoc>("offers").insertOne(doc);
+        await logActivity(db, eventAudiences(event), {
+          role: "organiser",
+          kind: "offer",
+          text: `Surplus offer staged — ${slots} slots at ₹${price}`,
+          meta: `${event.name} · awaiting approval · students pay separately`,
+        });
+        await notify(db, [audience("organiser", event.createdBy)], {
+          title: "Surplus offer staged",
+          body: `${slots} unused flexible slots at ₹${price} are ready for approval. Student purchases are paid directly by students and never added to the organiser bill.`,
+          tone: "info",
+        });
+        return { message: "Offer staged for approval.", data: { offerId: id } };
       });
-      await notify(db, [audience("organiser", event.createdBy), audience("restaurant", event.restaurantId)], {
-        title: "Surplus offer staged",
-        body: `${slots} unused slots at ₹${price} are ready for approval.`,
-        tone: "info",
-      });
-      return { message: "Offer staged for approval.", data: { offerId: id } };
     }
 
     case "offerStatus": {
-      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can manage its offers.");
+      if (role !== "organiser") throw new ActionError("Only the organiser can manage surplus offers.");
       const offer = await db.collection<OfferDoc>("offers").findOne({ _id: str(p.offerId, 60) });
       if (!offer) throw new ActionError("Offer not found.");
       const event = await getEvent(db, offer.eventId);
-      if (!event || event.restaurantId !== user.restaurantId) throw new ActionError("This offer belongs to another kitchen.");
+      if (!event || event.createdBy !== user._id) throw new ActionError("This offer belongs to another organiser.");
       const status = p.status as Offer["status"];
       if (status !== "live" && status !== "declined") throw new ActionError("Invalid offer status.");
-      if (status === "live" && new Date(offer.expiresAt).getTime() <= Date.now()) throw new ActionError("This offer has expired.");
-      await db.collection<OfferDoc>("offers").updateOne({ _id: offer._id }, { $set: { status } });
+      if (offer.status !== "pending") throw new ActionError("This offer was already processed.");
+      if (status === "live") {
+        const prepDeadline = event.prepDeadline ?? `${event.date}T${event.lockDeadline}:00`;
+        if (new Date(offer.expiresAt).getTime() <= Date.now()) throw new ActionError("This offer has expired.");
+        if (new Date(prepDeadline).getTime() <= Date.now()) throw new ActionError("The preparation cutoff has passed. Offers can no longer be published.");
+      }
+      const updated = await db.collection<OfferDoc>("offers").findOneAndUpdate(
+        { _id: offer._id, status: "pending" },
+        { $set: { status } },
+        { returnDocument: "after" },
+      );
+      if (!updated) throw new ActionError("This offer was already processed.");
       await logActivity(db, eventAudiences(event), {
-        role: "restaurant",
+        role: "organiser",
         kind: "offer",
         text: status === "live" ? `Offer published — ${offer.slots} slots at ₹${offer.price}` : "Offer declined",
         meta: event.name,
       });
-      await notify(db, [audience("organiser", event.createdBy), audience("restaurant", event.restaurantId)], {
+      await notify(db, [audience("organiser", event.createdBy)], {
         title: status === "live" ? "Surplus offer live" : "Offer declined",
         body:
           status === "live"
-            ? `${offer.slots} surplus meals at ₹${offer.price} are open for students to claim. Your organiser covers the cost.`
-            : "The offer was declined and slots stay with the kitchen.",
+            ? `${offer.slots} unused flexible slots at ₹${offer.price} are open for students to buy directly. Organiser invoices are unchanged.`
+            : "The offer was declined and slots stay reserved.",
         tone: status === "live" ? "success" : "info",
       });
       return { message: status === "live" ? "Offer is live." : "Offer declined." };
     }
 
     case "claimOffer": {
-      if (role !== "student") throw new ActionError("Only students can claim surplus meals.");
+      if (role !== "student") throw new ActionError("Only students can buy surplus meals.");
       const offerId = str(p.offerId, 60);
       const offer = await db.collection<OfferDoc>("offers").findOne({ _id: offerId });
       if (!offer) throw new ActionError("Offer not found.");
@@ -977,15 +1143,24 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (new Date(offer.expiresAt).getTime() <= Date.now()) throw new ActionError("This offer has expired.");
       const offerEvent = await getEvent(db, offer.eventId);
       if (!offerEvent) throw new ActionError("This event is no longer available.");
+      const prepDeadline = offerEvent.prepDeadline ?? `${offerEvent.date}T${offerEvent.lockDeadline}:00`;
+      if (new Date(prepDeadline).getTime() <= Date.now()) throw new ActionError("The kitchen preparation cutoff has passed.");
       const studentCampus = user.profile.campus || CAMPUSES[0];
-      if (offerEvent.campus !== studentCampus) throw new ActionError("This surplus offer is for a different campus.");
-      if (!offerEvent.registeredStudentIds.includes(user._id)) {
-        throw new ActionError("Register for this event before claiming its surplus meals.");
-      }
+      if (offerEvent.campus !== studentCampus) throw new ActionError("This campus offer is for a different campus.");
+
+      await expirePendingOrders(db, offerId);
       const existing = await db.collection<OrderDoc>("orders").findOne({ offerId, studentId: user._id });
-      if (existing) throw new ActionError("You already claimed this meal.");
+      if (existing && existing.status !== "cancelled" && existing.status !== "refunded") {
+        throw new ActionError(
+          existing.status === "pending"
+            ? "You already have a reservation for this offer. Complete the payment or wait for it to expire."
+            : "You already bought this offer.",
+        );
+      }
+
+      // Atomically reserve one slot; concurrent buyers can never oversell.
       const updated = await db.collection<OfferDoc>("offers").findOneAndUpdate(
-        { _id: offerId, status: "live", slotsRemaining: { $gt: 0 } },
+        { _id: offerId, status: "live", slotsRemaining: { $gt: 0 }, expiresAt: { $gt: now() } },
         { $inc: { slotsRemaining: -1 } },
         { returnDocument: "after" },
       );
@@ -993,68 +1168,175 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (updated.slotsRemaining <= 0) {
         await db.collection<OfferDoc>("offers").updateOne({ _id: offerId }, { $set: { status: "sold-out" } });
       }
-      const token = makeToken("FF");
-      const orderId = uid("ord");
+
       const at = now();
-      const orderDoc: OrderDoc = {
-        _id: orderId,
-        id: orderId,
-        offerId,
-        eventId: offer.eventId,
-        restaurantId: offer.restaurantId,
-        studentId: user._id,
-        token,
-        amount: offer.price,
-        createdAt: at,
-        status: "valid",
-        redeemedAt: null,
-      };
-      const ticketDoc: TicketDoc = {
-        _id: uid("tkt"),
-        id: uid("tkt"),
-        eventId: offer.eventId,
-        studentId: user._id,
-        token,
-        issuedAt: at,
-        status: "valid",
-        redeemedAt: null,
-        source: "offer",
-      };
+      const reservedUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      const orderId = existing?._id ?? uid("ord");
+      const placeholderToken = `PENDING-${orderId}`;
       try {
-        await db.collection<OrderDoc>("orders").insertOne(orderDoc);
-        await db.collection<TicketDoc>("tickets").insertOne(ticketDoc);
-      } catch {
-        await db.collection<OfferDoc>("offers").updateOne({ _id: offerId }, { $inc: { slotsRemaining: 1 } });
-        throw new ActionError("Could not claim this meal. Try again.");
+        if (existing) {
+          // Reuse the cancelled order row so the one-order-per-student index stays intact.
+          const reset = await db.collection<OrderDoc>("orders").updateOne(
+            { _id: existing._id, status: { $in: ["cancelled", "refunded"] } },
+            {
+              $set: {
+                status: "pending",
+                token: placeholderToken,
+                amount: offer.price,
+                createdAt: at,
+                redeemedAt: null,
+                paymentReference: null,
+                paidAt: null,
+                reservedUntil,
+                collectedAt: null,
+              },
+            },
+          );
+          if (reset.modifiedCount !== 1) {
+            await db.collection<OfferDoc>("offers").updateOne({ _id: offerId }, { $inc: { slotsRemaining: 1 } });
+            throw new ActionError("Could not start checkout. Try again.");
+          }
+        } else {
+          const orderDoc: OrderDoc = {
+            _id: orderId,
+            id: orderId,
+            offerId,
+            eventId: offer.eventId,
+            restaurantId: offer.restaurantId,
+            studentId: user._id,
+            token: placeholderToken,
+            amount: offer.price,
+            createdAt: at,
+            status: "pending",
+            redeemedAt: null,
+            paymentReference: null,
+            paidAt: null,
+            reservedUntil,
+            collectedAt: null,
+          };
+          await db.collection<OrderDoc>("orders").insertOne(orderDoc);
+        }
+      } catch (err) {
+        // Only restore the slot if we reserved it and failed to persist the order.
+        if (!(err instanceof ActionError)) {
+          await db.collection<OfferDoc>("offers").updateOne({ _id: offerId }, { $inc: { slotsRemaining: 1 } });
+          throw new ActionError("Could not start checkout. Try again.");
+        }
+        throw err;
       }
-      const event = offerEvent;
-      await logActivity(db, [
-        audience("student", user._id),
-        audience("organiser", event?.createdBy ?? "none"),
-        audience("restaurant", offer.restaurantId),
-      ], {
-        role: "student",
-        kind: "purchase",
-        text: `${user.name} claimed ${offer.title} at ₹${offer.price}`,
-        meta: `Token ${token} · meal covered by the organiser`,
-      });
-      await notify(db, [audience("restaurant", offer.restaurantId), ...(event ? [audience("organiser", event.createdBy)] : [])], {
-        title: "Surplus meal claimed",
-        body: `${user.name} claimed ${offer.title}. ${updated.slotsRemaining} slots remain. Add ₹${offer.price} to the organiser bill.`,
+      return {
+        message: `Slot reserved for ${offer.title}. Complete the sandbox payment within 15 minutes.`,
+        data: { orderId, amount: offer.price, reservedUntil, offerTitle: offer.title, checkout: "sandbox" },
+      };
+    }
+
+    case "payOrder": {
+      if (role !== "student") throw new ActionError("Only students can pay for their campus meal order.");
+      const orderId = str(p.orderId, 60);
+      const order = await db.collection<OrderDoc>("orders").findOne({ _id: orderId });
+      if (!order) throw new ActionError("Order not found.");
+      if (order.studentId !== user._id) throw new ActionError("This order belongs to another student.");
+      if (order.status !== "pending") {
+        throw new ActionError(order.status === "cancelled" ? "This order was cancelled or its payment failed." : "This order was already paid.");
+      }
+      if (order.reservedUntil && new Date(order.reservedUntil).getTime() <= Date.now()) {
+        await releasePendingOrder(db, order, "cancelled");
+        throw new ActionError("Your reservation expired and the slot was released. Start checkout again.");
+      }
+      const outcome = p.outcome === "fail" ? "fail" : "success";
+      if (outcome === "fail") {
+        await releasePendingOrder(db, order, "cancelled");
+        throw new ActionError("Payment failed. Your reserved slot was released and no order was recorded as paid.");
+      }
+
+      const offer = await db.collection<OfferDoc>("offers").findOne({ _id: order.offerId });
+      if (!offer) throw new ActionError("Offer not found.");
+      if (new Date(offer.expiresAt).getTime() <= Date.now()) {
+        await releasePendingOrder(db, order, "cancelled");
+        throw new ActionError("This offer expired before payment completed. Your slot was released.");
+      }
+
+      const at = now();
+      const reference = `STU-${randomCode(8)}`;
+      let paidOrder: OrderDoc | null = null;
+      for (let attempt = 0; attempt < 5 && !paidOrder; attempt++) {
+        const token = makeToken("FF");
+        const updated = await db.collection<OrderDoc>("orders").findOneAndUpdate(
+          { _id: order._id, studentId: user._id, status: "pending" },
+          { $set: { status: "paid", token, paidAt: at, paymentReference: reference, reservedUntil: null } },
+          { returnDocument: "after" },
+        );
+        if (!updated) throw new ActionError("This order was already processed or cancelled.");
+        try {
+          const ticketDoc: TicketDoc = {
+            _id: uid("tkt"),
+            id: uid("tkt"),
+            eventId: order.eventId,
+            studentId: user._id,
+            token,
+            issuedAt: at,
+            status: "valid",
+            redeemedAt: null,
+            source: "offer",
+          };
+          await db.collection<TicketDoc>("tickets").insertOne(ticketDoc);
+          paidOrder = updated;
+        } catch {
+          // Token collision: revert the order and retry with a fresh token.
+          await db.collection<OrderDoc>("orders").updateOne(
+            { _id: order._id, token },
+            { $set: { token: order.token, status: "pending" } },
+          );
+        }
+      }
+      if (!paidOrder) throw new ActionError("Could not issue a unique meal token. Try again.");
+
+      const event = await getEvent(db, order.eventId);
+      const remains = Math.max(0, offer.slotsRemaining);
+      await logActivity(
+        db,
+        [audience("student", user._id), ...(event ? [audience("organiser", event.createdBy)] : [])],
+        {
+          role: "student",
+          kind: "purchase",
+          text: `${user.name} paid ₹${order.amount} for ${offer.title}`,
+          meta: `Token ${paidOrder.token} · independent student purchase · ${reference}`,
+        },
+      );
+      await notify(db, [...(event ? [audience("organiser", event.createdBy)] : [])], {
+        title: "Student surplus meal paid",
+        body:
+          event
+            ? `${user.name} paid ₹${order.amount} directly for ${offer.title}. ${remains} slot${remains === 1 ? "" : "s"} remain. This is separate from the organiser's event invoice.`
+            : `${user.name} paid ₹${order.amount} for ${offer.title}.`,
         tone: "success",
       });
-      return { message: "Meal claimed. Show the token at the counter.", data: { token, orderId } };
+      return {
+        message: `Payment of ₹${order.amount} confirmed. Show token ${paidOrder.token} at the counter.`,
+        data: { token: paidOrder.token, orderId: order._id, reference, amount: order.amount },
+      };
+    }
+
+    case "cancelOrder": {
+      if (role !== "student") throw new ActionError("Only students can cancel their own order reservation.");
+      const order = await db.collection<OrderDoc>("orders").findOne({ _id: str(p.orderId, 60) });
+      if (!order) throw new ActionError("Order not found.");
+      if (order.studentId !== user._id) throw new ActionError("This order belongs to another student.");
+      if (order.status !== "pending") throw new ActionError("Only unpaid reservations can be cancelled.");
+      const released = await releasePendingOrder(db, order, "cancelled");
+      if (!released) throw new ActionError("This order was already processed.");
+      return { message: "Reservation cancelled and the slot was released." };
     }
 
     case "redeem": {
-      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can redeem meal tokens.");
+      if (role !== "organiser") throw new ActionError("Only the organiser can redeem meal tokens.");
       const token = str(p.token, 40).toUpperCase();
       if (!token) throw new ActionError("Enter a token.");
       if (!/^FF-[A-Z0-9]{5,12}$/.test(token)) throw new ActionError("Invalid token. No meal matches this code.");
       const ticket = await db.collection<TicketDoc>("tickets").findOne({ token });
       if (!ticket) throw new ActionError("Invalid token. No meal matches this code.");
       const event = await getEvent(db, ticket.eventId);
-      if (!event || event.restaurantId !== user.restaurantId) throw new ActionError("This token belongs to another kitchen.");
+      if (!event || event.createdBy !== user._id) throw new ActionError("This token belongs to another organiser's event.");
       const at = now();
       const result = await db.collection<TicketDoc>("tickets").findOneAndUpdate(
         { _id: ticket._id, status: "valid" },
@@ -1063,12 +1345,12 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       );
       if (!result) throw new ActionError("Duplicate redemption blocked. This meal token was already used.");
       await db.collection<OrderDoc>("orders").updateMany(
-        { token, status: "valid" },
-        { $set: { status: "redeemed", redeemedAt: at } },
+        { token, status: { $in: ["paid", "preparing", "ready", "valid"] } },
+        { $set: { status: "collected", redeemedAt: at, collectedAt: at } },
       );
       const studentUser = await db.collection<UserDoc>("users").findOne({ _id: ticket.studentId });
       await logActivity(db, [...eventAudiences(event), audience("student", ticket.studentId)], {
-        role: "restaurant",
+        role: "organiser",
         kind: "redeem",
         text: `Meal redeemed — ${studentUser?.name ?? "Student"}`,
         meta: `Token ${token}`,
@@ -1077,7 +1359,7 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
     }
 
     case "readNotifications": {
-      const scope = role === "restaurant" ? user.restaurantId ?? "__none__" : user._id;
+      const scope = user._id;
       await db
         .collection<NotificationDoc>("notifications")
         .updateMany({ audience: audience(role, scope), read: false }, { $set: { read: true } });
@@ -1089,13 +1371,13 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const event = await getEvent(db, str(p.eventId, 60));
       if (!event) throw new ActionError("Event not found.");
       if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
-      if (event.restaurantAck !== "accepted") throw new ActionError("Wait for the kitchen to accept the final order before paying.");
+      if (event.restaurantAck !== "accepted") throw new ActionError("Acknowledge the final order before paying.");
       return withPaymentLock(db, event._id, async () => {
         const pending = await db.collection<PaymentDoc>("payments").findOne({ eventId: event._id, status: "pending" });
         if (pending) {
           throw new ActionError(
             pending.method === "offline"
-              ? "An offline payment is already recorded and waiting for the kitchen to confirm."
+              ? "An offline payment is already recorded and waiting for confirmation."
               : "A payment for this event is already being processed.",
           );
         }
@@ -1123,24 +1405,24 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
           role: "organiser",
           kind: "event",
           text: `Offline payment recorded — ₹${amount}`,
-          meta: `${event.name} · ${ref} · waiting for kitchen confirmation`,
+          meta: `${event.name} · ${ref} · waiting for confirmation`,
         });
-        await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
-          title: "Offline payment needs kitchen confirmation",
-          body: `₹${amount} was recorded as paid offline for ${event.name}. Reference ${ref}. The kitchen must confirm receipt.`,
+        await notify(db, [audience("organiser", user._id)], {
+          title: "Offline payment needs confirmation",
+          body: `₹${amount} was recorded as paid offline for ${event.name}. Reference ${ref}. Confirm receipt in Billing.`,
           tone: "info",
         });
-        return { message: `Offline payment of ₹${amount} recorded. Waiting for the kitchen to confirm.` };
+        return { message: `Offline payment of ₹${amount} recorded. Confirm receipt in Billing to settle it.` };
       });
     }
 
     case "confirmOffline": {
-      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can confirm offline payments.");
+      if (role !== "organiser") throw new ActionError("Only the organiser can confirm offline payments.");
       const paymentId = str(p.paymentId, 60);
       const payment = await db.collection<PaymentDoc>("payments").findOne({ _id: paymentId });
       if (!payment) throw new ActionError("Payment not found.");
-      if (payment.restaurantId !== user.restaurantId) throw new ActionError("This payment belongs to another kitchen.");
-      if (payment.method !== "offline") throw new ActionError("Only offline payments need kitchen confirmation.");
+      if (payment.organiserId !== user._id) throw new ActionError("This payment belongs to another organiser.");
+      if (payment.method !== "offline") throw new ActionError("Only offline payments need confirmation.");
       if ((payment.status ?? "confirmed") !== "pending") throw new ActionError("This payment is already confirmed.");
       const at = now();
       const confirmed = await db.collection<PaymentDoc>("payments").updateOne(
@@ -1151,40 +1433,13 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const event = await getEvent(db, payment.eventId);
       if (event) {
         await logActivity(db, eventAudiences(event), {
-          role: "restaurant",
+          role: "organiser",
           kind: "event",
           text: `Offline payment confirmed — ₹${payment.amount}`,
           meta: `${event.name} · ${payment.reference}`,
         });
-        await notify(db, [audience("organiser", event.createdBy)], {
-          title: "Kitchen confirmed your offline payment",
-          body: `₹${payment.amount} for ${event.name} is marked received. Reference ${payment.reference}.`,
-          tone: "success",
-        });
       }
       return { message: `Payment of ₹${payment.amount} confirmed as received.` };
-    }
-
-    case "createInvite": {
-      if (role !== "organiser") throw new ActionError("Only organisers can create invite codes.");
-      const inviteRole = p.role === "restaurant" ? "restaurant" : p.role === "organiser" ? "organiser" : null;
-      if (!inviteRole) throw new ActionError("Choose organiser or restaurant partner.");
-      const code = `FF-${randomCode(6)}`;
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      const doc: InviteDoc = {
-        _id: uid("inv"),
-        code,
-        role: inviteRole,
-        note: str(p.note, 120) || undefined,
-        createdBy: user._id,
-        createdByName: user.name,
-        usedBy: null,
-        usedAt: null,
-        expiresAt,
-        createdAt: now(),
-      };
-      await db.collection<InviteDoc>("invites").insertOne(doc);
-      return { message: `Invite code ${code} created.`, data: { code } };
     }
 
     default:
@@ -1235,7 +1490,7 @@ export async function createOnlinePaymentIntent(db: Db, user: UserDoc, eventId: 
   if (user.activeRole !== "organiser") throw new ActionError("Only the organiser can pay for an event.");
   const event = await getEvent(db, str(eventId, 60));
   if (!event || event.createdBy !== user._id) throw new ActionError("Event not found.");
-  if (event.restaurantAck !== "accepted") throw new ActionError("Wait for the kitchen to accept the final order before paying.");
+  if (event.restaurantAck !== "accepted") throw new ActionError("Acknowledge the final order before paying.");
   const pending = await db.collection<PaymentDoc>("payments").findOne({ eventId: event.id, status: "pending" });
   if (pending) throw new ActionError("A payment for this event is already waiting to settle. Refresh the page.");
   const due = await eventDue(db, event);
@@ -1261,7 +1516,7 @@ export async function createOnlinePaymentIntent(db: Db, user: UserDoc, eventId: 
     currency: "INR",
     eventId: event.id,
     eventName: event.name,
-    payee: restaurant?.name ?? "Partner kitchen",
+    payee: restaurant?.name ?? "Kitchen",
   };
 }
 
@@ -1314,7 +1569,7 @@ export async function confirmOnlinePayment(db: Db, user: UserDoc, intentIdRaw: s
         text: `Online payment received — ₹${intent.amount}`,
         meta: `${event.name} · ${intentId}`,
       });
-      await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
+      await notify(db, [audience("organiser", user._id)], {
         title: "Online payment received",
         body: `₹${intent.amount} paid online for ${event.name}. Reference ${intentId}.`,
         tone: "success",
@@ -1358,19 +1613,70 @@ export async function removeSwiggyConnection(db: Db, userId: string) {
   await db.collection("swiggy_connections").deleteOne({ userId });
 }
 
-export async function importSwiggyMenuIntoRestaurant(
+/**
+ * Import a real Swiggy restaurant into the organiser's own kitchens.
+ * The organiser connects Swiggy directly — there is no separate partner role.
+ * Creates or updates one kitchen record per Swiggy restaurant per organiser.
+ */
+export async function importSwiggyMenuForOrganiser(
   db: Db,
-  restaurantId: string,
-  data: { swiggyRestaurantId?: string; name?: string; menu: MenuItem[] },
+  user: UserDoc,
+  data: {
+    swiggyRestaurantId?: string;
+    name?: string;
+    area?: string;
+    cuisine?: string;
+    rating?: number;
+    menu: MenuItem[];
+  },
 ) {
-  await db.collection<RestaurantDoc>("restaurants").updateOne(
-    { _id: restaurantId },
-    {
-      $set: {
-        menu: data.menu.slice(0, 40),
-        swiggy: { restaurantId: data.swiggyRestaurantId, name: data.name, syncedAt: now() },
+  const swiggyRestaurantId = data.swiggyRestaurantId?.trim();
+  const restaurants = db.collection<RestaurantDoc>("restaurants");
+  let existing = swiggyRestaurantId
+    ? await restaurants.findOne({ ownerUserId: user._id, "swiggy.restaurantId": swiggyRestaurantId })
+    : null;
+  if (!existing && user.restaurantId) {
+    const current = await restaurants.findOne({ _id: user.restaurantId, ownerUserId: user._id });
+    if (current && (!current.swiggy?.restaurantId || !swiggyRestaurantId)) existing = current;
+  }
+  const swiggy = { restaurantId: swiggyRestaurantId, name: data.name, syncedAt: now() };
+  let restaurantId = existing?._id;
+  if (existing) {
+    await restaurants.updateOne(
+      { _id: existing._id },
+      {
+        $set: {
+          menu: data.menu.slice(0, 40),
+          swiggy,
+          ...(data.name ? { name: data.name } : {}),
+          ...(data.area ? { area: data.area } : {}),
+          ...(data.cuisine ? { cuisine: data.cuisine } : {}),
+          ...(typeof data.rating === "number" && data.rating > 0 ? { rating: data.rating } : {}),
+        },
       },
-    },
-  );
+    );
+  } else {
+    restaurantId = uid("rest");
+    const doc: RestaurantDoc = {
+      _id: restaurantId,
+      ownerUserId: user._id,
+      name: data.name || "Swiggy kitchen",
+      area: data.area || "Swiggy",
+      cuisine: data.cuisine || "Multi-cuisine",
+      rating: typeof data.rating === "number" && data.rating > 0 ? data.rating : 0,
+      prepMinutes: 25,
+      maxExtraCapacity: 20,
+      phone: "",
+      manager: user.name,
+      image: "/food/veg-meal-box.jpg",
+      menu: data.menu.slice(0, 40),
+      swiggy,
+      createdAt: now(),
+    };
+    await restaurants.insertOne(doc);
+  }
+  await db.collection<UserDoc>("users").updateOne({ _id: user._id }, { $set: { restaurantId } });
+  user.restaurantId = restaurantId;
+  return restaurantId;
 }
 

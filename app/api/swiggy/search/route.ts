@@ -11,8 +11,8 @@ export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ ok: false, message: "Sign in first." }, { status: 401 });
-    if (user.activeRole !== "restaurant" || !user.restaurantId) {
-      return NextResponse.json({ ok: false, message: "Only a Swiggy partner kitchen can search Swiggy." }, { status: 403 });
+    if (user.activeRole !== "organiser") {
+      return NextResponse.json({ ok: false, message: "Only an organiser can search Swiggy." }, { status: 403 });
     }
     if (!rateLimit(`swiggy-search:${user._id}`, 20, 60_000)) {
       return NextResponse.json(tooManyRequests(), { status: 429 });

@@ -19,19 +19,6 @@ export interface UserDoc {
   createdAt: string;
 }
 
-export interface InviteDoc {
-  _id: string;
-  code: string;
-  role: "organiser" | "restaurant";
-  note?: string;
-  createdBy: string;
-  createdByName?: string;
-  usedBy?: string | null;
-  usedAt?: string | null;
-  expiresAt: string;
-  createdAt: string;
-}
-
 export interface PaymentDoc {
   _id: string;
   eventId: string;

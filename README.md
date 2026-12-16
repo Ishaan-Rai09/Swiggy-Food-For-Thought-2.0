@@ -27,22 +27,24 @@ Role rules:
 
 - **MongoDB** collections: `users`, `restaurants`, `events`, `checkins`, `tickets`, `offers`, `orders`, `payments`, `payment_intents`, `payment_locks`, `setup_locks`, `activity`, `notifications`, `invites`, `swiggy_connections`, `swiggy_clients`.
 - **Server-validated actions** in `lib/server/service.ts`. Every write checks the signed-in user, active role and ownership.
-- **Unique indexes** prevent duplicate check-ins, duplicate event tickets, duplicate surplus claims and duplicate redemption.
+- **Unique indexes** prevent duplicate check-ins, duplicate event tickets, duplicate student orders and duplicate redemption.
 - **Atomic token redemption**: `findOneAndUpdate({ token, status: "valid" })`. Two phones scanning at once cannot both succeed.
 - **Snapshots scoped by role**: students get only their own record, check-ins, tickets and orders; organisers see only students registered to their events; partners see only students who checked in or claimed meals at their kitchen. Student emails and kitchen phone numbers are hidden from other roles. Valid meal tokens are masked for organisers and partners, so a token only works when the student shows it.
 - **Signed gate passes**: the student check-in QR is signed with HMAC using `AUTH_SECRET` and tied to one event and student. The organiser QR scan is rejected unless the pass verifies and has not expired.
-- **Payments**: organiser pays the Swiggy partner kitchen. Students never pay or order.
-  - Bill = locked meals × meal price + reservation fee + surplus claims (claim price × claims).
-  - Online: built-in sandbox checkout (`/api/payment/online/intent` then `/api/payment/online/confirm`). It looks and behaves like a real card/UPI payment sheet, but no real money moves and no card data is sent or stored. The server creates the payment once, rechecks the bill and uses a per-event lock, so double clicks and replays cannot double-record.
-  - Offline: organiser records cash/UPI. It stays `pending` until the partner kitchen taps **Confirm received** in Earnings.
-  - Payments have a unique reference index, so the same payment can never be recorded twice.
+- **Booking workflow**: the organiser creates a booking request (guaranteed meals + flexible capacity). The event stays `requested` and students cannot register until the kitchen accepts, revises the capacity down, or rejects it. Only accepted capacity becomes `guaranteedMeals` + `flexibleCapacity` / `maxApprovedCapacity`.
+- **Final quantity**: the server computes it from real demand: `min(max(approvedGuaranteed, eligibleMealRequests), maxApprovedCapacity)` — a client-submitted quantity is ignored. If demand exceeds approved capacity, locking fails unless the organiser explicitly confirms the shortfall, and the shortfall is stored and shown to both sides.
+- **Payments (two independent flows)**:
+  - **Organiser invoice** = locked final event meals × meal price + agreed reservation fee. It never includes student purchases. Online: built-in sandbox checkout (`/api/payment/online/intent` then `/api/payment/online/confirm`) with bill recheck and per-event lock. Offline: organiser records cash/UPI; it stays `pending` until the kitchen taps **Confirm received** in Earnings. Payments have a unique reference index.
+  - **Student surplus purchases** = separate order records (`orders` collection) with their own sandbox checkout (`claimOffer` reserves a slot, `payOrder` succeeds or fails). Students pay the discounted offer price directly; the organiser is never charged and the kitchen sees the order as separate student revenue.
 - **Security**: `AUTH_SECRET` must be at least 32 characters in production (sign-in is refused otherwise); 7-day sessions; rate limits on sign-in, actions, payments and Swiggy calls; 64 KB request body cap; security headers (CSP, frame deny, nosniff, referrer and permissions policy); Swiggy tokens encrypted at rest; signed invite/claim/redemption rules; service worker never caches role pages.
-- **Surplus meals**: after the organiser locks the final count, the partner kitchen can release unused slots at a discount. The kitchen approves the offer, students claim a meal (free for them), and the claim price is added to the organiser's bill. Each claim adds one meal to the kitchen queue.
+- **Surplus meals / unused flexible capacity**: after the organiser locks the final count, only unused flexible capacity (`approvedFlexible − additional event meals confirmed`) can be released by the kitchen as discounted campus offers, and only before the preparation cutoff. Offers need explicit kitchen approval, have limited quantity and an expiry. Any campus-eligible student (event registration not required) can reserve a slot atomically for 15 minutes, then pay through the clearly labelled FlexiFest sandbox checkout. Failed, cancelled or expired payments release the slot safely. Concurrent reservations cannot oversell. A one-time pickup token is issued only after payment; each paid order adds one meal to the kitchen queue, and duplicate redemption is blocked atomically.
 - **Swiggy MCP** (`mcp.swiggy.com/food`, OAuth 2.1 + PKCE with dynamic client registration): only an active partner kitchen can connect, search or import.
   - Partner goes to **Swiggy Link → Connect Swiggy account**, authorises on Swiggy with phone + OTP.
   - Tokens are encrypted with AES-256-GCM before they are stored in MongoDB, never sent to the browser.
+  - Discover live tools with MCP `tools/list` (`GET /api/swiggy/tools`, cached briefly) and only call tools that the connected account actually exposes.
   - Search restaurants via `search_restaurants` (after `get_addresses` when the account has a saved address).
-  - Import a live menu via `get_restaurant_menu`. Imported dishes become selectable items for events.
+  - Import a live menu via `get_restaurant_menu`, preserving dish prices. Imported dishes become selectable items for events.
+  - FlexiFest's own event reservations, surplus offers and student sandbox checkout are not presented as Swiggy orders; cart/order tools appear in the UI only if Swiggy actually exposes them for that account.
   - Localhost works without production approval. Production HTTPS needs the exact redirect URI allowlisted by Swiggy Builders Club.
 
 ## Real app: setup
@@ -105,7 +107,7 @@ Demo scenario: 100 registered, 80 confirmed, 60 guaranteed + 20 flexible, 68 lun
 npm run smoke:real
 ```
 
-Starts a temporary in-memory MongoDB, runs the production server on port 3100, and checks the full flow: auth guards, setup code and invite rules, role redirects, event creation, signed gate passes, duplicate check-in, lock, acknowledgement, capacity limits, claims, atomic redemption, sandbox online payment, offline payment confirmation, bill maths, snapshot scoping, security headers, Swiggy OAuth redirect, all real pages in Chrome, mobile overflow and console errors. No real Google or Swiggy account is needed for this test.
+Starts a temporary in-memory MongoDB, runs the production server on port 3100, and runs 177 checks: auth guards, setup code and invite rules, role redirects, booking request → kitchen accept/revise/reject, signed gate passes, duplicate check-in, server-computed lock quantity and shortfall confirmation, unused flexible capacity limits, independent student reservation/payment success and failure, concurrent oversell prevention, atomic redemption, organiser bill excluding student purchases, sandbox online/offline payments, snapshot scoping, security headers, Swiggy OAuth redirect and tool-discovery guards, all real pages in headless Chromium (falls back from Chrome), mobile overflow and console errors. No real Google or Swiggy account is needed for this test.
 
 ## Known limits
 

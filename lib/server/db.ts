@@ -28,11 +28,19 @@ async function ensureIndexes(db: Db) {
         ),
         db.collection("orders").createIndex({ token: 1 }, { unique: true }),
         db.collection("orders").createIndex({ offerId: 1, studentId: 1 }, { unique: true }),
-        db.collection("invites").createIndex({ code: 1 }, { unique: true }),
+        db.collection("orders").createIndex({ eventId: 1 }),
+        db.collection("offers").createIndex({ eventId: 1 }),
+        db.collection("offers").createIndex({ status: 1, expiresAt: 1 }),
+        db.collection("checkins").createIndex({ eventId: 1 }),
+        db.collection("tickets").createIndex({ eventId: 1 }),
+        db.collection("events").createIndex({ createdBy: 1, date: 1 }),
+        db.collection("events").createIndex({ campus: 1, status: 1 }),
+        db.collection("restaurants").createIndex({ ownerUserId: 1 }),
         db.collection("payments").createIndex({ eventId: 1 }),
         db.collection("payments").createIndex({ reference: 1 }, { unique: true }),
         db.collection("payment_intents").createIndex({ userId: 1 }),
         db.collection("swiggy_connections").createIndex({ userId: 1 }, { unique: true }),
+        db.collection("swiggy_orders").createIndex({ userId: 1, placedAt: -1 }),
       ]);
     })().catch((err) => {
       indexesPromise = null;

@@ -14,7 +14,7 @@ export default function OfflinePage() {
         </span>
         <h1 className="mt-4 font-display text-[20px] font-semibold">You are offline</h1>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-          FlexiFest keeps its demo state on this device. Reconnect to load a page you have not opened yet, or go back
+          FlexiFest does not cache role pages or live data. Reconnect to load a page you have not opened yet, or go back
           to the last cached screen.
         </p>
         <Link

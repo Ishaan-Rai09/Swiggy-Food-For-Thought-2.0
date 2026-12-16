@@ -7,13 +7,16 @@ import type { AckStatus, EventStatus, OfferStatus, TicketStatus } from "@/lib/ty
 import { cn } from "@/lib/utils";
 
 export function EventStatusBadge({ status }: { status: EventStatus }) {
-  const map: Record<EventStatus, { label: string; tone: "orange" | "positive" | "neutral" | "ink" }> = {
+  const map: Record<EventStatus, { label: string; tone: "orange" | "positive" | "neutral" | "ink" | "warn" | "danger" }> = {
     draft: { label: "Draft", tone: "neutral" },
+    requested: { label: "Awaiting kitchen", tone: "warn" },
     confirmed: { label: "Booking confirmed", tone: "orange" },
+    rejected: { label: "Booking rejected", tone: "danger" },
+    cancelled: { label: "Cancelled", tone: "neutral" },
     locked: { label: "Quantity locked", tone: "positive" },
     completed: { label: "Completed", tone: "ink" },
   };
-  const item = map[status];
+  const item = map[status] ?? { label: status, tone: "neutral" as const };
   return <Badge tone={item.tone} dot>{item.label}</Badge>;
 }
 
@@ -41,6 +44,28 @@ export function TokenBadge({ status }: { status: TicketStatus }) {
   ) : (
     <Badge tone="positive" dot>Valid</Badge>
   );
+}
+
+export function BookingBadge({ status }: { status?: "requested" | "accepted" | "rejected" }) {
+  if (status === "accepted") return <Badge tone="positive" dot>Booking accepted</Badge>;
+  if (status === "rejected") return <Badge tone="danger" dot>Booking rejected</Badge>;
+  return <Badge tone="warn" dot>Awaiting kitchen</Badge>;
+}
+
+export function OrderStatusBadge({ status }: { status: string }) {
+  const label: Record<string, string> = {
+    pending: "Payment pending",
+    paid: "Paid",
+    preparing: "Preparing",
+    ready: "Ready for pickup",
+    collected: "Collected",
+    cancelled: "Cancelled",
+    refunded: "Refunded",
+    valid: "Paid",
+    redeemed: "Collected",
+  };
+  const tone = status === "collected" || status === "redeemed" || status === "paid" || status === "valid" ? "positive" : status === "cancelled" || status === "refunded" ? "danger" : status === "pending" ? "warn" : "orange";
+  return <Badge tone={tone} dot>{label[status] ?? status}</Badge>;
 }
 
 export function MetricCard({

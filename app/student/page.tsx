@@ -154,8 +154,8 @@ export default function StudentHome() {
                     <>
                       <div className="flex items-center justify-between gap-3 rounded-[14px] border border-positive/25 bg-positive-tint px-3.5 py-3">
                         <div>
-                          <p className="text-[12.5px] font-semibold text-ink">Lunch confirmed</p>
-                          <p className="mt-0.5 text-[11px] text-ink-600">Your organiser covers this meal. No payment needed.</p>
+                          <p className="text-[12.5px] font-semibold text-ink">Event meal requested</p>
+                          <p className="mt-0.5 text-[11px] text-ink-600">Included in your event registration. Your organiser pays the kitchen.</p>
                         </div>
                         {ticket && <Badge tone={ticket.status === "redeemed" ? "neutral" : "positive"} dot>{ticket.status === "redeemed" ? "Collected" : "Token ready"}</Badge>}
                       </div>
@@ -166,16 +166,28 @@ export default function StudentHome() {
                           </Button>
                         </Link>
                       )}
+                      {event.status === "confirmed" && ticket?.status === "valid" && (
+                        <button onClick={() => void choose(event.id, "skip")} className="w-full text-center text-[10.5px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
+                          I no longer need this meal (before the deadline)
+                        </button>
+                      )}
                     </>
                   )}
 
                   {checkin && checkin.meal === "skip" && (
-                    <p className="text-[12px] leading-relaxed text-ink-600">You checked in and skipped lunch. Your organiser sees this and the kitchen does not prepare a meal for you.</p>
+                    <>
+                      <p className="text-[12px] leading-relaxed text-ink-600">You checked in and skipped lunch. Your organiser sees this and the kitchen does not prepare a meal for you.</p>
+                      {event.status === "confirmed" && (
+                        <Button variant="secondary" className="w-full" onClick={() => void choose(event.id, "collect")}>
+                          Actually, I need a meal
+                        </Button>
+                      )}
+                    </>
                   )}
 
                   {!expired && isLocked && !checkin && (
                     <p className="text-[12px] leading-relaxed text-ink-600">
-                      The final meal count is locked with the kitchen, so check-in is closed for this event. You can still claim a discounted surplus meal if one is live.
+                      The final meal count is locked with the kitchen, so check-in is closed for this event. You can still buy a discounted campus surplus meal if one is live.
                     </p>
                   )}
 
@@ -194,8 +206,8 @@ export default function StudentHome() {
       <Card className="px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[12.5px] font-semibold text-ink">Surplus meals at a discount</p>
-            <p className="mt-0.5 text-[11.5px] text-muted">Kitchens release unused slots. You claim; your organiser is billed. Nothing to pay.</p>
+            <p className="text-[12.5px] font-semibold text-ink">Campus food marketplace</p>
+            <p className="mt-0.5 text-[11.5px] text-muted">Unused kitchen capacity released at a discount. Separate from event meals — you pay for these yourself.</p>
           </div>
           <Link href="/student/offers" className="inline-flex items-center gap-1 text-[12px] font-medium text-orange hover:text-orange-dark">
             See available meals <ArrowRight className="size-3.5" />

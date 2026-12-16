@@ -8,15 +8,13 @@ import {
   Bell,
   CalendarDays,
   Check,
-  ChevronDown,
   ChefHat,
-  FlaskConical,
   Home,
   LayoutDashboard,
   LogOut,
   Menu,
-  Plus,
   Plug,
+  Plus,
   QrCode,
   ScanLine,
   Settings,
@@ -32,7 +30,7 @@ import type { Role } from "@/lib/types";
 import { ROLE_LABEL, roleHome } from "@/lib/role";
 import { cn, relativeTime } from "@/lib/utils";
 import { useReal } from "@/lib/real/store";
-import { Avatar, Badge, Dialog } from "../real/ui";
+import { Avatar, Badge } from "../real/ui";
 import { InstallButton } from "../pwa";
 
 const NAV: Record<Role, { href: string; label: string; icon: LucideIcon; exact?: boolean }[]> = {
@@ -41,6 +39,12 @@ const NAV: Record<Role, { href: string; label: string; icon: LucideIcon; exact?:
     { href: "/organiser/events", label: "My Events", icon: CalendarDays },
     { href: "/organiser/events/new", label: "Create Event", icon: Plus, exact: true },
     { href: "/organiser/check-in", label: "Live Check-in", icon: ScanLine },
+    { href: "/organiser/bookings", label: "Event Bookings", icon: CalendarDays },
+    { href: "/organiser/kitchen", label: "Kitchen Queue", icon: ChefHat },
+    { href: "/organiser/capacity", label: "Surplus Offers", icon: Store },
+    { href: "/organiser/pickups", label: "Pickups", icon: QrCode },
+    { href: "/organiser/earnings", label: "Billing", icon: Wallet },
+    { href: "/organiser/swiggy", label: "Swiggy Link", icon: Plug },
     { href: "/organiser/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/organiser/settings", label: "Settings", icon: Settings },
   ],
@@ -48,15 +52,6 @@ const NAV: Record<Role, { href: string; label: string; icon: LucideIcon; exact?:
     { href: "/student", label: "Home", icon: Home, exact: true },
     { href: "/student/offers", label: "Surplus Meals", icon: ShoppingBag },
     { href: "/student/orders", label: "My Meals", icon: Ticket },
-  ],
-  restaurant: [
-    { href: "/restaurant", label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: "/restaurant/orders", label: "Event Bookings", icon: CalendarDays },
-    { href: "/restaurant/kitchen", label: "Kitchen Queue", icon: ChefHat },
-    { href: "/restaurant/capacity", label: "Capacity", icon: Store },
-    { href: "/restaurant/pickups", label: "Pickups", icon: QrCode },
-    { href: "/restaurant/earnings", label: "Earnings", icon: Wallet },
-    { href: "/restaurant/swiggy", label: "Swiggy Link", icon: Plug },
   ],
 };
 
@@ -72,27 +67,19 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
-  const [demoOpen, setDemoOpen] = useState(false);
 
   const meta = state?.meta.user;
   const unread = state?.notifications.filter((n) => !n.read).length ?? 0;
-  const restaurant = state?.restaurants.find((r) => r.id === state.currentRestaurantId);
   const roles = meta?.roles ?? [];
-  const workspace =
-    role === "restaurant" ? restaurant?.name ?? "Partner kitchen" : role === "organiser" ? "Campus events desk" : "Student pass";
-  const workspaceSub =
-    role === "restaurant"
-      ? restaurant?.area ?? "Swiggy partner"
-      : role === "organiser"
-        ? meta?.campus ?? "Campus"
-        : meta?.email ?? "";
+  const workspace = role === "organiser" ? "Campus events desk" : "Student pass";
+  const workspaceSub = role === "organiser" ? meta?.campus ?? "Campus" : meta?.email ?? "";
 
   return (
     <div className="min-h-dvh bg-ivory">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col overflow-hidden bg-ink lg:flex">
         <span className="pointer-events-none absolute -left-24 -top-24 size-[260px] rounded-full bg-orange/20 blur-[90px]" aria-hidden />
         <span className="pointer-events-none absolute inset-0 real-hairline-dark" aria-hidden />
-        <SidebarContent role={role} pathname={pathname} workspace={workspace} workspaceSub={workspaceSub} onDemo={() => setDemoOpen(true)} />
+        <SidebarContent role={role} pathname={pathname} workspace={workspace} workspaceSub={workspaceSub} />
       </aside>
 
       {mobileOpen && (
@@ -107,17 +94,7 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
             >
               <X className="size-4" />
             </button>
-            <SidebarContent
-              role={role}
-              pathname={pathname}
-              workspace={workspace}
-              workspaceSub={workspaceSub}
-              onNavigate={() => setMobileOpen(false)}
-              onDemo={() => {
-                setMobileOpen(false);
-                setDemoOpen(true);
-              }}
-            />
+            <SidebarContent role={role} pathname={pathname} workspace={workspace} workspaceSub={workspaceSub} onNavigate={() => setMobileOpen(false)} />
           </aside>
         </div>
       )}
@@ -136,9 +113,7 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
               <span className="size-1.5 rounded-full bg-orange real-pulse-dot" />
               {ROLE_LABEL[role]}
             </span>
-            <span className="truncate font-medium text-ink-600">
-              {role === "restaurant" ? restaurant?.name ?? "Kitchen" : meta?.name ?? ROLE_LABEL[role]}
-            </span>
+            <span className="truncate font-medium text-ink-600">{meta?.name ?? ROLE_LABEL[role]}</span>
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
@@ -205,7 +180,7 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
               >
                 <Avatar name={meta?.name ?? "User"} className="size-7 text-[9.5px]" />
                 <span className="hidden max-w-[110px] truncate text-[11.5px] font-medium text-ink-600 sm:block">{meta?.name ?? "Account"}</span>
-                <ChevronDown className="size-3.5 text-muted" />
+                <ChevronDownIcon />
               </button>
               {menuOpen && (
                 <>
@@ -268,34 +243,15 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
           {children}
         </motion.main>
       </div>
-
-      <Dialog
-        open={demoOpen}
-        onClose={() => setDemoOpen(false)}
-        title="Open the demo"
-        description="The original browser-only walkthrough lives at /demo. It uses LocalStorage and does not touch your real data."
-      >
-        <div className="space-y-4">
-          <p className="text-[12.5px] leading-relaxed text-ink-600">
-            Use the demo for the guided 90-second pitch: 100 registered, 80 confirmed, 68 meal requests, 12 released slots, 5 purchases, 73 meals, ₹7,000 vs ₹8,000.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/demo"
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-orange bg-orange px-5 text-[13.5px] font-semibold text-white hover:bg-orange-dark"
-            >
-              <FlaskConical className="size-4" /> Open /demo
-            </Link>
-            <button
-              onClick={() => setDemoOpen(false)}
-              className="inline-flex h-10 items-center rounded-full border border-line-strong bg-paper px-5 text-[13.5px] font-semibold text-ink hover:bg-sand"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </Dialog>
     </div>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 text-muted" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   );
 }
 
@@ -305,14 +261,12 @@ function SidebarContent({
   workspace,
   workspaceSub,
   onNavigate,
-  onDemo,
 }: {
   role: Role;
   pathname: string;
   workspace: string;
   workspaceSub: string;
   onNavigate?: () => void;
-  onDemo: () => void;
 }) {
   const nav = NAV[role];
   return (
@@ -338,7 +292,7 @@ function SidebarContent({
 
       <p className="real-eyebrow relative mt-7 px-6 text-ivory/30">Workspace</p>
       <nav className="relative mt-2 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-        {nav.map((item, index) => {
+        {nav.map((item) => {
           const Icon = item.icon;
           const active = isActive(pathname, item.href, item.exact);
           return (
@@ -356,19 +310,13 @@ function SidebarContent({
             >
               <Icon className={cn("size-4 shrink-0", active ? "text-orange" : "text-ivory/40 group-hover:text-ivory/80")} />
               <span className="flex-1">{item.label}</span>
-              <span className={cn("font-mono text-[9px] tracking-wider", active ? "text-muted" : "text-ivory/25")}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
             </Link>
           );
         })}
       </nav>
 
       <div className="relative border-t border-white/10 px-5 py-4">
-        <button onClick={onDemo} className="flex w-full items-center gap-2 text-[11px] font-medium text-ivory/55 transition-colors hover:text-ivory">
-          <FlaskConical className="size-3.5" /> Open the original demo
-        </button>
-        <p className="mt-2.5 text-[10px] leading-relaxed text-ivory/35">
+        <p className="text-[10px] leading-relaxed text-ivory/35">
           Real data is stored in MongoDB. Every action is checked on the server against your signed-in role.
         </p>
       </div>

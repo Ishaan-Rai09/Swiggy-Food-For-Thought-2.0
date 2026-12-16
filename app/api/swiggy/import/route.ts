@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { callSwiggyTool, extractFirstAddressId, extractMenuItems, toMenuItemList } from "@/lib/server/swiggy";
-import { importSwiggyMenuIntoRestaurant } from "@/lib/server/service";
+import { importSwiggyMenuForOrganiser } from "@/lib/server/service";
 import { RequestError, readJson } from "@/lib/server/http";
 import { rateLimit, tooManyRequests } from "@/lib/server/rate-limit";
 
@@ -12,16 +12,27 @@ export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ ok: false, message: "Sign in first." }, { status: 401 });
-    if (!user.restaurantId || user.activeRole !== "restaurant") {
-      return NextResponse.json({ ok: false, message: "Only a Swiggy partner kitchen can import a menu." }, { status: 403 });
+    if (user.activeRole !== "organiser") {
+      return NextResponse.json({ ok: false, message: "Only an organiser can import a menu." }, { status: 403 });
     }
     if (!rateLimit(`swiggy-import:${user._id}`, 10, 60_000)) {
       return NextResponse.json(tooManyRequests(), { status: 429 });
     }
-    const body = await readJson<{ restaurantId?: string; name?: string; lat?: number; lng?: number }>(request);
+    const body = await readJson<{
+      restaurantId?: string;
+      name?: string;
+      area?: string;
+      cuisine?: string;
+      rating?: number;
+      lat?: number;
+      lng?: number;
+    }>(request);
     const swiggyRestaurantId = (typeof body.restaurantId === "string" ? body.restaurantId : "").trim().slice(0, 80);
     if (!swiggyRestaurantId) return NextResponse.json({ ok: false, message: "Choose a Swiggy restaurant first." }, { status: 400 });
     const name = (typeof body.name === "string" ? body.name : "").trim().slice(0, 120) || undefined;
+    const area = (typeof body.area === "string" ? body.area : "").trim().slice(0, 120) || undefined;
+    const cuisine = (typeof body.cuisine === "string" ? body.cuisine : "").trim().slice(0, 120) || undefined;
+    const rating = Number.isFinite(Number(body.rating)) ? Number(body.rating) : undefined;
     const db = await getDb();
     let addressId: string | undefined;
     try {
@@ -44,12 +55,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, message: "Swiggy returned no dishes for this restaurant." }, { status: 400 });
     }
     const menu = toMenuItemList(extracted);
-    await importSwiggyMenuIntoRestaurant(db, user.restaurantId, {
+    const restaurantId = await importSwiggyMenuForOrganiser(db, user, {
       swiggyRestaurantId,
       name,
+      area,
+      cuisine,
+      rating,
       menu,
     });
-    return NextResponse.json({ ok: true, imported: menu.length, menuItems: menu, itemsWithPrice: extracted });
+    return NextResponse.json({ ok: true, imported: menu.length, restaurantId, menuItems: menu, itemsWithPrice: extracted });
   } catch (err) {
     if (err instanceof RequestError) return NextResponse.json({ ok: false, message: err.message }, { status: err.status });
     const raw = err instanceof Error ? err.message : "";

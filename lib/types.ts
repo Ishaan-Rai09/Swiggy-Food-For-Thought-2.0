@@ -1,9 +1,22 @@
-export type Role = "organiser" | "student" | "restaurant";
+export type Role = "organiser" | "student";
+export type RealRole = Role;
 
-export type EventStatus = "draft" | "confirmed" | "locked" | "completed";
+export type EventStatus = "draft" | "requested" | "confirmed" | "rejected" | "cancelled" | "locked" | "completed";
 export type KitchenStatus = "awaiting" | "preparing" | "ready" | "completed";
 export type AckStatus = "awaiting" | "accepted" | "cannot-fulfil";
+export type BookingStatus = "requested" | "accepted" | "rejected";
 export type MealChoice = "collect" | "skip" | null;
+export type OrderStatus =
+  | "pending"
+  | "paid"
+  | "preparing"
+  | "ready"
+  | "collected"
+  | "cancelled"
+  | "refunded"
+  // legacy demo statuses
+  | "valid"
+  | "redeemed";
 
 export interface Student {
   id: string;
@@ -42,6 +55,7 @@ export interface ComparableEvent {
 export interface MenuItem {
   name: string;
   type: "Veg" | "Non-veg";
+  price?: number;
 }
 
 export interface ForecastFactor {
@@ -71,6 +85,7 @@ export interface Forecast {
 export interface FestEvent {
   id: string;
   name: string;
+  description?: string;
   category: string;
   campus: string;
   date: string; // ISO date (yyyy-mm-dd)
@@ -87,8 +102,18 @@ export interface FestEvent {
   reservationFee: number;
   spendingLimit: number;
   collectionTime: string; // HH:mm
-  lockDeadline: string; // HH:mm
+  lockDeadline: string; // HH:mm — reservation / demand lock deadline
+  prepDeadline?: string; // ISO datetime — final preparation cutoff
+  collectionLocation?: string;
   restaurantId: string;
+  // Booking workflow. Legacy rows omit these and are treated as accepted.
+  bookingStatus?: BookingStatus;
+  requestedGuaranteed?: number;
+  requestedFlexible?: number;
+  approvedGuaranteed?: number;
+  approvedFlexible?: number;
+  maxApprovedCapacity?: number;
+  shortfall?: number;
   menuItems: MenuItem[];
   status: EventStatus;
   restaurantAck: AckStatus;
@@ -157,8 +182,12 @@ export interface Order {
   token: string;
   amount: number;
   createdAt: string;
-  status: TicketStatus;
+  status: OrderStatus;
   redeemedAt: string | null;
+  paymentReference?: string | null;
+  paidAt?: string | null;
+  reservedUntil?: string | null;
+  collectedAt?: string | null;
 }
 
 export interface ActivityItem {

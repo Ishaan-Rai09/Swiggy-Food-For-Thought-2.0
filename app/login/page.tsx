@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Check, FlaskConical, QrCode, ShieldCheck, UtensilsCrossed } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, QrCode, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import { useEffect, useState } from "react";
 import { roleHome } from "@/lib/role";
 import type { Role } from "@/lib/types";
@@ -67,8 +67,8 @@ export default function LoginPage() {
             Cook what campus <span className="font-serif-accent normal-case tracking-[-0.02em] text-orange">actually</span> eats.
           </h1>
           <p className="mt-6 max-w-[440px] text-[14px] leading-relaxed text-ivory/60">
-            One shared live state for organisers, students and the Swiggy partner kitchen. Sign in once, then pick the role
-            that fits you. You can add more roles later.
+            One shared live state for organisers and students, with real Swiggy MCP ordering attached directly to the
+            organiser. Sign in once, then pick the role that fits you. You can add more roles later.
           </p>
         </div>
 
@@ -105,8 +105,8 @@ export default function LoginPage() {
             </p>
             <h2 className="real-display mt-4 text-[34px] text-ink sm:text-[42px]">Sign in with Google</h2>
             <p className="mt-3 text-[13.5px] leading-relaxed text-ink-600">
-              Google confirms who you are. After sign-in you pick your role — organiser, student or Swiggy partner — and we store
-              it in MongoDB.
+              Google confirms who you are. After sign-in you pick your role — organiser or student — and we store it in
+              MongoDB. No setup or invite codes are needed.
             </p>
 
             {error && (
@@ -172,10 +172,7 @@ export default function LoginPage() {
             )}
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-              <Link href="/demo" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-orange hover:text-orange-dark">
-                <FlaskConical className="size-3.5" /> Open the demo instead
-              </Link>
-              <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink">
+                            <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink">
                 Back to home <ArrowRight className="size-3.5" />
               </Link>
             </div>

@@ -234,16 +234,37 @@ export function capacityView(event: FestEvent, lunchRequests: number, offers: Pa
   const requirement = event.status === "locked" || event.status === "completed"
     ? event.finalQuantity ?? event.guaranteedMeals
     : clamp(lunchRequests, event.guaranteedMeals, reserved);
-  const unused = Math.max(0, reserved - requirement);
+  // Only unused flexible capacity (never guaranteed meals) can be resold.
+  const unusedFlexible = Math.max(0, event.flexibleCapacity - Math.max(0, requirement - event.guaranteedMeals));
   const released = releasedSlots(offers, event.id);
-  return { reserved, requirement, unused, released, releasable: Math.max(0, unused - released) };
+  return {
+    reserved,
+    requirement,
+    unused: unusedFlexible,
+    unusedTotal: Math.max(0, reserved - requirement),
+    released,
+    releasable: Math.max(0, unusedFlexible - released),
+  };
 }
 
-export function kitchenView(event: FestEvent, lunchRequests: number, offers: { id: string; eventId: string }[], orders: { offerId: string; eventId: string }[]) {
+const PAID_ORDER_STATUSES = new Set(["paid", "preparing", "ready", "collected", "valid", "redeemed"]);
+
+/** True when a student surplus order has been paid for (or already collected). */
+export function isPaidOrder(order: { status?: string }) {
+  return Boolean(order.status && PAID_ORDER_STATUSES.has(order.status));
+}
+
+export function kitchenView(
+  event: FestEvent,
+  lunchRequests: number,
+  offers: { id: string; eventId: string }[],
+  orders: { offerId: string; eventId: string; status?: string }[],
+) {
   const eventMeals = event.status === "locked" || event.status === "completed"
     ? event.finalQuantity ?? event.guaranteedMeals
     : clamp(lunchRequests, event.guaranteedMeals, event.guaranteedMeals + event.flexibleCapacity);
-  const offerMeals = orders.filter((o) => o.eventId === event.id).length;
+  // Only paid student purchases add to kitchen preparation. Pending or failed orders do not.
+  const offerMeals = orders.filter((o) => o.eventId === event.id && isPaidOrder(o)).length;
   return { eventMeals, offerMeals, total: eventMeals + offerMeals };
 }
 

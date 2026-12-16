@@ -19,16 +19,16 @@ export default function StudentOrdersPage() {
       <PageHeader
         eyebrow="My meals"
         title="Meal tokens"
-        description="Every meal you claim or confirm creates one token. Show it at the kitchen counter. A token works only once."
+        description="Event meals and independently purchased surplus meals each create one token. Show it at the kitchen counter. A token works only once."
       />
 
       <Card>
-        <CardHeader title={`${tickets.length} token${tickets.length === 1 ? "" : "s"}`} description="Event meals and surplus claims are both listed here." />
+        <CardHeader title={`${tickets.length} token${tickets.length === 1 ? "" : "s"}`} description="Event meals (included with your registration) and student-purchased surplus meals are clearly labelled." />
         {tickets.length === 0 ? (
           <EmptyState
             icon={<Ticket className="size-4" />}
             title="No meal tokens yet"
-            description="Check in for an event or claim a surplus meal to get a token."
+            description="Check in for an event and request a meal, or buy a discounted surplus meal, to get a token."
             action={
               <Link href="/student" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
                 Back to events <ArrowRight className="size-4" />
@@ -51,7 +51,7 @@ export default function StudentOrdersPage() {
                     <p className="num mt-1 text-[11.5px] text-muted">
                       Token {t.token}
                       {event ? ` · ${dateLabel(event.date)}` : ""}
-                      {order ? ` · ${money(order.amount)} billed to organiser` : " · covered by organiser"}
+                      {order ? ` · ${money(order.amount)} paid by you (separate from event invoice)` : " · included with event registration"}
                     </p>
                   </div>
                   <ArrowRight className="size-4 text-muted" />

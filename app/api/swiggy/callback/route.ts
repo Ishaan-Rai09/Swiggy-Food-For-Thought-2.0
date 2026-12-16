@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const back = (query: string) => NextResponse.redirect(new URL(`/restaurant?${query}`, url.origin));
+  const back = (query: string) => NextResponse.redirect(new URL(`/organiser/swiggy?${query}`, url.origin));
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.redirect(new URL("/login", url.origin));

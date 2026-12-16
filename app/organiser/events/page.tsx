@@ -17,7 +17,7 @@ export default function OrganiserEventsPage() {
       <PageHeader
         eyebrow="My events"
         title="Events you organise"
-        description="Every booking is real data. Open an event to see registrations, live requests, kitchen acknowledgement and payments."
+        description="Every booking is real data. Open an event to see registrations, live requests, final acknowledgement and payments."
         actions={
           <Link
             href="/organiser/events/new"
@@ -34,7 +34,7 @@ export default function OrganiserEventsPage() {
           <EmptyState
             icon={<CalendarDays className="size-4" />}
             title="No events yet"
-            description="Start with an event name, a date, a partner kitchen and a meal plan."
+            description="Start with an event name, a date, a kitchen imported from Swiggy and a meal plan."
             action={
               <Link
                 href="/organiser/events/new"
@@ -49,7 +49,7 @@ export default function OrganiserEventsPage() {
             {state.events.map((event) => {
               const stats = eventStats(event, state.checkIns);
               const restaurant = state.restaurants.find((r) => r.id === event.restaurantId);
-              const claims = state.orders.filter((o) => o.eventId === event.id).length;
+              const purchases = state.orders.filter((o) => o.eventId === event.id && !["pending", "cancelled", "refunded"].includes(o.status)).length;
               return (
                 <Link
                   key={event.id}
@@ -65,7 +65,7 @@ export default function OrganiserEventsPage() {
                       {dateLabel(event.date)} · {event.category} · {restaurant?.name ?? "Kitchen"}
                     </p>
                     <p className="num mt-1.5 text-[11px] text-ink-600">
-                      {stats.registered} registered · {stats.confirmed} confirmed · {stats.checkedIn} checked in · {stats.lunch} lunch requests · {claims} surplus claims
+                      {stats.registered} registered · {stats.confirmed} confirmed · {stats.checkedIn} checked in · {stats.lunch} meal requests · {purchases} student purchases
                     </p>
                   </div>
                   <div className="flex items-center gap-4">

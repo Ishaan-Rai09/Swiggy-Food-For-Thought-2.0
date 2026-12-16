@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { MongoClient } from "mongodb";
 import { SignJWT } from "jose";
@@ -78,7 +77,6 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     APP_URL: BASE,
     GOOGLE_CLIENT_ID: "",
     GOOGLE_CLIENT_SECRET: "",
-    SETUP_CODE: "test-setup-code",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -105,61 +103,46 @@ try {
     "security headers are set on pages",
     ["x-content-type-options", "x-frame-options", "content-security-policy", "referrer-policy", "permissions-policy"].every((h) => Boolean(landing.headers.get(h))),
   );
-  const demo = await api("/demo");
-  ok("demo landing still loads at /demo", demo.status === 200);
   const loginPage = await api("/login");
   ok("login page explains missing config", loginPage.status === 200);
 
-  // --- 2. onboarding: first restaurant and organiser need no invite, student open ---
-  const restUser = { _id: "user-rest-1", googleId: "g-rest-1", email: "kitchen@example.com", name: "Kitchen Owner", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
+  // --- 2. onboarding: organiser and student need no setup code or invite code ---
   const orgUser = { _id: "user-org-1", googleId: "g-org-1", email: "organiser@example.com", name: "Org One", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
+  const org2 = { _id: "user-org-2", googleId: "g-org-2", email: "org2@example.com", name: "Org Two", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
   const stuUser = { _id: "user-stu-1", googleId: "g-stu-1", email: "student1@example.com", name: "Aarav Student", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
   const stu2 = { _id: "user-stu-2", googleId: "g-stu-2", email: "student2@example.com", name: "Meera Student", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
   const stu3 = { _id: "user-stu-3", googleId: "g-stu-3", email: "student3@example.com", name: "Rohan Student", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
-  await db.collection("users").insertMany([restUser, orgUser, stuUser, stu2, stu3]);
+  const stu4 = { _id: "user-stu-4", googleId: "g-stu-4", email: "student4@example.com", name: "Nisha Student", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
+  await db.collection("users").insertMany([orgUser, org2, stuUser, stu2, stu3, stu4]);
 
-  const restCookie = await cookieFor(restUser._id);
   const orgCookie = await cookieFor(orgUser._id);
+  const org2Cookie = await cookieFor(org2._id);
   const stuCookie = await cookieFor(stuUser._id);
   const stu2Cookie = await cookieFor(stu2._id);
   const stu3Cookie = await cookieFor(stu3._id);
+  const stu4Cookie = await cookieFor(stu4._id);
 
-  const restProfile = { restaurantName: "Campus Kitchen Co.", area: "Gate 2", cuisine: "North Indian", phone: "9999999999" };
-  const onbRestNoCode = await api("/api/onboarding", {
-    cookie: restCookie,
+  const onbRestRole = await api("/api/onboarding", {
+    cookie: stuCookie,
     method: "POST",
-    body: { role: "restaurant", profile: restProfile },
+    body: { role: "restaurant", profile: {} },
   });
-  ok("first partner cannot onboard without setup code", onbRestNoCode.status === 400 && /setup code/i.test(onbRestNoCode.json?.message || ""), onbRestNoCode.json?.message);
-  const onbRestBadCode = await api("/api/onboarding", {
-    cookie: restCookie,
-    method: "POST",
-    body: { role: "restaurant", setupCode: "wrong-code", profile: restProfile },
-  });
-  ok("first partner is blocked with a wrong setup code", onbRestBadCode.status === 400 && /setup code/i.test(onbRestBadCode.json?.message || ""), onbRestBadCode.json?.message);
-  const onbRest = await api("/api/onboarding", {
-    cookie: restCookie,
-    method: "POST",
-    body: { role: "restaurant", setupCode: "test-setup-code", profile: restProfile },
-  });
-  ok("first partner onboarding succeeds with setup code", onbRest.status === 200 && onbRest.json?.ok === true, onbRest.json?.message);
-  const restDoc = await db.collection("users").findOne({ _id: restUser._id });
-  const restaurantId = restDoc?.restaurantId;
-  const restaurantDoc = restaurantId ? await db.collection("restaurants").findOne({ _id: restaurantId }) : null;
-  ok("restaurant profile created in MongoDB", Boolean(restaurantDoc && restaurantDoc.name === "Campus Kitchen Co."), `restaurantId=${restaurantId}`);
+  ok("removed restaurant role is rejected at onboarding", onbRestRole.status === 400 && /valid role/i.test(onbRestRole.json?.message || ""), onbRestRole.json?.message);
 
-  const onbOrgNoCode = await api("/api/onboarding", {
+  const onbOrg = await api("/api/onboarding", {
     cookie: orgCookie,
     method: "POST",
     body: { role: "organiser", profile: { campus: "Chitkara University, Punjab" } },
   });
-  ok("first organiser cannot onboard without setup code", onbOrgNoCode.status === 400 && /setup code/i.test(onbOrgNoCode.json?.message || ""), onbOrgNoCode.json?.message);
-  const onbOrg = await api("/api/onboarding", {
-    cookie: orgCookie,
+  ok("organiser onboarding succeeds without any setup code", onbOrg.status === 200 && onbOrg.json?.ok === true, onbOrg.json?.message);
+  const onbOrg2 = await api("/api/onboarding", {
+    cookie: org2Cookie,
     method: "POST",
-    body: { role: "organiser", setupCode: "test-setup-code", profile: { campus: "Chitkara University, Punjab" } },
+    body: { role: "organiser", profile: { campus: "Chitkara University, Punjab" } },
   });
-  ok("first organiser onboarding succeeds with setup code", onbOrg.status === 200 && onbOrg.json?.ok === true, onbOrg.json?.message);
+  ok("second organiser onboarding succeeds without any invite code", onbOrg2.status === 200 && onbOrg2.json?.ok === true, onbOrg2.json?.message);
+  const orgDoc = await db.collection("users").findOne({ _id: orgUser._id });
+  ok("organiser role persisted in MongoDB", orgDoc?.roles?.includes("organiser") && orgDoc?.activeRole === "organiser");
 
   const onbStu = await api("/api/onboarding", {
     cookie: stuCookie,
@@ -167,37 +150,37 @@ try {
     body: { role: "student", profile: { rollNo: "STU-001", department: "B.Tech CSE", year: "2nd year", campus: "Chitkara University, Punjab" } },
   });
   ok("student onboarding succeeds", onbStu.status === 200 && onbStu.json?.ok === true, onbStu.json?.message);
-  // remaining students onboard directly to DB for speed
   await db.collection("users").updateMany(
-    { _id: { $in: [stu2._id, stu3._id] } },
+    { _id: { $in: [stu2._id, stu3._id, stu4._id] } },
     { $set: { roles: ["student"], activeRole: "student", profile: { rollNo: "STU-00X", department: "B.Tech CSE", year: "2nd year", campus: "Chitkara University, Punjab" } } },
   );
 
-  const stu4 = { _id: "user-stu-4", googleId: "g-stu-4", email: "student4@example.com", name: "Nisha Student", roles: ["student"], activeRole: "student", profile: { rollNo: "STU-004", department: "B.Tech ECE", year: "1st year", campus: "Chitkara University, Punjab" }, restaurantId: null, createdAt: now };
-  await db.collection("users").insertOne(stu4);
-  const stu4Cookie = await cookieFor(stu4._id);
+  // The organiser owns a kitchen imported from Swiggy. There is no separate partner account.
+  const restaurantId = "rest-org-kitchen";
+  await db.collection("restaurants").insertOne({
+    _id: restaurantId,
+    ownerUserId: orgUser._id,
+    name: "Campus Kitchen Co.",
+    area: "Gate 2",
+    cuisine: "North Indian",
+    rating: 4.5,
+    prepMinutes: 25,
+    maxExtraCapacity: 20,
+    phone: "9999999999",
+    manager: "Org One",
+    image: "/food/veg-meal-box.jpg",
+    menu: [{ name: "Veg Meal Box", type: "Veg", price: 100 }],
+    swiggy: { restaurantId: "sw-1", name: "Campus Kitchen Co.", syncedAt: now },
+    createdAt: now,
+  });
 
-  // second organiser must need an invite code
-  const org2 = { _id: "user-org-2", googleId: "g-org-2", email: "org2@example.com", name: "Org Two", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
-  await db.collection("users").insertOne(org2);
-  const org2Cookie = await cookieFor(org2._id);
-  const onbOrg2Fail = await api("/api/onboarding", { cookie: org2Cookie, method: "POST", body: { role: "organiser", profile: {} } });
-  ok("second organiser is blocked without invite code", onbOrg2Fail.status === 400 && /invite/i.test(onbOrg2Fail.json?.message || ""), onbOrg2Fail.json?.message);
-
-  // --- 3. invite + role enforcement ---
-  const inv = await act(orgCookie, "createInvite", { role: "organiser", note: "Org Two" });
-  const code = inv.json?.data?.code;
-  ok("organiser creates invite code", inv.status === 200 && /^FF-/.test(code || ""), code);
-  const onbOrg2 = await api("/api/onboarding", { cookie: org2Cookie, method: "POST", body: { role: "organiser", inviteCode: code, profile: { campus: "Chitkara University, Punjab" } } });
-  ok("second organiser succeeds with invite code", onbOrg2.status === 200 && onbOrg2.json?.ok === true, onbOrg2.json?.message);
-  const reuse = await api("/api/onboarding", { cookie: restCookie, method: "POST", body: { role: "organiser", inviteCode: code, profile: {} } });
-  ok("invite code cannot be reused", reuse.status === 400, reuse.json?.message);
-
-  // role guards
+  // --- 3. role enforcement ---
   const orgPageAsStudent = await api("/organiser", { cookie: stuCookie });
   ok("student cannot open /organiser", orgPageAsStudent.status === 307 && (orgPageAsStudent.headers.get("location") || "").includes("/student"), `status=${orgPageAsStudent.status} loc=${orgPageAsStudent.headers.get("location")}`);
-  const restPageAsOrg = await api("/restaurant", { cookie: orgCookie });
-  ok("organiser cannot open /restaurant", restPageAsOrg.status === 307 && (restPageAsOrg.headers.get("location") || "").includes("/organiser"), `status=${restPageAsOrg.status}`);
+  const oldRestaurantRoute = await api("/restaurant", { cookie: orgCookie });
+  ok("removed /restaurant route is gone", oldRestaurantRoute.status === 404, `status=${oldRestaurantRoute.status}`);
+  const removedDemo = await api("/demo", { cookie: orgCookie });
+  ok("removed /demo route is gone", removedDemo.status === 404, `status=${removedDemo.status}`);
   const stuLock = await act(stuCookie, "lock", { eventId: "x", quantity: 1 });
   ok("student cannot call lock action", stuLock.status === 400 && /only the organiser/i.test(stuLock.json?.message || ""), stuLock.json?.message);
   const orgState = await api("/api/state", { cookie: orgCookie });
@@ -228,11 +211,29 @@ try {
   const eventId = create.json?.data?.eventId;
   ok("organiser creates event in MongoDB", create.status === 200 && Boolean(eventId), create.json?.message || eventId);
   const evtDoc = await db.collection("events").findOne({ _id: eventId });
-  ok("event stores forecast and confirmed status", evtDoc?.status === "confirmed" && typeof evtDoc?.forecast?.predicted === "number", `predicted=${evtDoc?.forecast?.predicted}`);
+  ok(
+    "event starts as a booking request with forecast",
+    evtDoc?.status === "requested" && evtDoc?.bookingStatus === "requested" && typeof evtDoc?.forecast?.predicted === "number",
+    `status=${evtDoc?.status} predicted=${evtDoc?.forecast?.predicted}`,
+  );
+  const registerBeforeAccept = await act(stuCookie, "register", { eventId });
+  ok("students cannot register before the organiser accepts", registerBeforeAccept.status === 400 && /confirmed|closed|organiser/i.test(registerBeforeAccept.json?.message || ""), registerBeforeAccept.json?.message);
+  const stuDecision = await act(stuCookie, "bookingDecision", { eventId, decision: "accept" });
+  ok("student cannot accept a booking", stuDecision.status === 400, stuDecision.json?.message);
+  const accept1 = await act(orgCookie, "bookingDecision", { eventId, decision: "accept" });
+  ok("organiser accepts booking with approved capacity", accept1.status === 200 && accept1.json?.data?.maxApprovedCapacity === 10, accept1.json?.message);
+  const accepted1 = await db.collection("events").findOne({ _id: eventId });
+  ok(
+    "accepted event stores approved guaranteed/flexible and confirmed status",
+    accepted1?.status === "confirmed" && accepted1?.bookingStatus === "accepted" && accepted1?.approvedGuaranteed === 6 && accepted1?.approvedFlexible === 4 && accepted1?.maxApprovedCapacity === 10,
+    `approved=${accepted1?.approvedGuaranteed}+${accepted1?.approvedFlexible}`,
+  );
+  const acceptAgain = await act(orgCookie, "bookingDecision", { eventId, decision: "accept" });
+  ok("booking cannot be accepted twice", acceptAgain.status === 400, acceptAgain.json?.message);
 
   // student visible event
   const stuState = await api("/api/state", { cookie: stuCookie });
-  ok("student sees event from MongoDB", stuState.json?.state?.events?.some((e) => e.id === eventId));
+  ok("student sees accepted event from MongoDB", stuState.json?.state?.events?.some((e) => e.id === eventId));
   ok("student state hides other students", stuState.json?.state?.students?.length === 1, `students=${stuState.json?.state?.students?.length}`);
 
   // --- 5. register + check-in + meal choices ---
@@ -269,23 +270,26 @@ try {
   ok("student 1 event token issued", Boolean(ticket1?.token && ticket1.status === "valid"), ticket1?.token);
 
   // --- 6. lock, ack, kitchen ---
+  // Final quantity is computed server-side: max(guaranteed 6, eligible lunch requests 2) = 6.
+  // A client-supplied quantity is ignored.
   const lock = await act(orgCookie, "lock", { eventId, quantity: 7 });
-  ok("organiser locks final quantity", lock.status === 200 && lock.json?.ok === true, lock.json?.message);
+  ok("organiser locks server-computed final quantity", lock.status === 200 && lock.json?.ok === true, lock.json?.message);
   const evtLocked = await db.collection("events").findOne({ _id: eventId });
-  ok("locked quantity clamped and saved", evtLocked?.status === "locked" && evtLocked?.finalQuantity === 7, `final=${evtLocked?.finalQuantity}`);
+  ok("locked quantity is max(guaranteed, requests) = 6, not client quantity 7", evtLocked?.status === "locked" && evtLocked?.finalQuantity === 6, `final=${evtLocked?.finalQuantity}`);
+  const lockAgain = await act(orgCookie, "lock", { eventId });
+  ok("final quantity cannot be locked twice", lockAgain.status === 400, lockAgain.json?.message);
   const studentCheckInAfterLock = await act(stu2Cookie, "chooseMeal", { eventId, meal: "skip" });
   ok("meal change blocked after lock", studentCheckInAfterLock.status === 400 && /locked/i.test(studentCheckInAfterLock.json?.message || ""), studentCheckInAfterLock.json?.message);
 
-  const restCookieAfter = restCookie;
-  const ackWrong = await act(orgCookie, "ack", { eventId, ack: "accepted" });
-  ok("organiser cannot acknowledge as kitchen", ackWrong.status === 400, ackWrong.json?.message);
-  const ack = await act(restCookieAfter, "ack", { eventId, ack: "accepted" });
-  ok("kitchen accepts final order", ack.status === 200 && ack.json?.ok === true, ack.json?.message);
-  const kitchen = await act(restCookieAfter, "kitchen", { eventId, status: "preparing" });
+  const stuAck = await act(stuCookie, "ack", { eventId, ack: "accepted" });
+  ok("student cannot accept the final order", stuAck.status === 400, stuAck.json?.message);
+  const ack = await act(orgCookie, "ack", { eventId, ack: "accepted" });
+  ok("organiser accepts final order", ack.status === 200 && ack.json?.ok === true, ack.json?.message);
+  const kitchen = await act(orgCookie, "kitchen", { eventId, status: "preparing" });
   ok("kitchen status updates", kitchen.status === 200 && kitchen.json?.ok === true, kitchen.json?.message);
 
   // --- 7. capacity release + surplus claim + redeem ---
-  const offer = await act(restCookieAfter, "createOffer", {
+  const offer = await act(orgCookie, "createOffer", {
     eventId,
     slots: 3,
     price: 80,
@@ -297,8 +301,8 @@ try {
     description: "Surplus meals",
   });
   const offerId = offer.json?.data?.offerId;
-  ok("kitchen stages surplus offer", offer.status === 200 && Boolean(offerId), offer.json?.message || offerId);
-  const overRelease = await act(restCookieAfter, "createOffer", {
+  ok("organiser stages surplus offer", offer.status === 200 && Boolean(offerId), offer.json?.message || offerId);
+  const overRelease = await act(orgCookie, "createOffer", {
     eventId,
     slots: 99,
     price: 80,
@@ -309,48 +313,118 @@ try {
   ok("over-release is blocked", overRelease.status === 400 && /available/i.test(overRelease.json?.message || ""), overRelease.json?.message);
 
   const claimBeforeLive = await act(stuCookie, "claimOffer", { offerId });
-  ok("pending offer cannot be claimed", claimBeforeLive.status === 400, claimBeforeLive.json?.message);
-  const live = await act(restCookieAfter, "offerStatus", { offerId, status: "live" });
-  ok("kitchen publishes offer", live.status === 200 && live.json?.ok === true, live.json?.message);
-  const claimUnregistered = await act(stu4Cookie, "claimOffer", { offerId });
-  ok("unregistered student cannot claim a surplus meal", claimUnregistered.status === 400 && /register/i.test(claimUnregistered.json?.message || ""), claimUnregistered.json?.message);
+  ok("pending offer cannot be reserved", claimBeforeLive.status === 400, claimBeforeLive.json?.message);
+  const live = await act(orgCookie, "offerStatus", { offerId, status: "live" });
+  ok("organiser publishes offer", live.status === 200 && live.json?.ok === true, live.json?.message);
+
+  // A student independently reserves a slot. No ticket is issued until the sandbox payment succeeds.
   const claim = await act(stu2Cookie, "claimOffer", { offerId });
-  const claimToken = claim.json?.data?.token;
-  ok("student claims surplus meal", claim.status === 200 && /^FF-/.test(claimToken || ""), claim.json?.message);
-  const claimDup = await act(stu2Cookie, "claimOffer", { offerId });
-  ok("same student cannot claim twice", claimDup.status === 400, claimDup.json?.message);
-  const claimByOrg = await act(orgCookie, "claimOffer", { offerId });
-  ok("organiser cannot claim student meal", claimByOrg.status === 400 && /students/i.test(claimByOrg.json?.message || ""), claimByOrg.json?.message);
-
+  const orderId1 = claim.json?.data?.orderId;
+  ok("student reserves a surplus slot", claim.status === 200 && Boolean(orderId1) && claim.json?.data?.amount === 80, claim.json?.message);
+  ok("reservation does not issue a meal token before payment", !claim.json?.data?.token);
+  const reservedOrder1 = await db.collection("orders").findOne({ _id: orderId1 });
+  ok("reserved order is pending payment", reservedOrder1?.status === "pending" && !reservedOrder1?.paidAt, `status=${reservedOrder1?.status}`);
   const offersLeft = await db.collection("offers").findOne({ _id: offerId });
-  ok("offer slot decremented atomically", offersLeft?.slotsRemaining === 2, `left=${offersLeft?.slotsRemaining}`);
+  ok("offer slot reserved atomically", offersLeft?.slotsRemaining === 2, `left=${offersLeft?.slotsRemaining}`);
+  const noTicketYet = await db.collection("tickets").findOne({ eventId, studentId: stu2._id, source: "offer" });
+  ok("no ticket exists for an unpaid order", !noTicketYet);
 
-  const redeem = await act(restCookieAfter, "redeem", { token: claimToken });
-  ok("kitchen redeems claim token", redeem.status === 200 && redeem.json?.ok === true, redeem.json?.message);
-  const redeemDup = await act(restCookieAfter, "redeem", { token: claimToken });
+  const claimDup = await act(stu2Cookie, "claimOffer", { offerId });
+  ok("same student cannot reserve twice while pending", claimDup.status === 400, claimDup.json?.message);
+  const claimByOrg = await act(orgCookie, "claimOffer", { offerId });
+  ok("organiser cannot buy a student meal", claimByOrg.status === 400 && /students/i.test(claimByOrg.json?.message || ""), claimByOrg.json?.message);
+  const payOther = await act(stu3Cookie, "payOrder", { orderId: orderId1, outcome: "success" });
+  ok("another student cannot pay someone else's order", payOther.status === 400 && /another student/i.test(payOther.json?.message || ""), payOther.json?.message);
+
+  // Campus-eligible students do not need an event registration to buy a surplus offer.
+  // A failed payment must release the reserved slot safely and record no paid order.
+  const claimFail = await act(stu4Cookie, "claimOffer", { offerId });
+  const orderIdFail = claimFail.json?.data?.orderId;
+  ok("unregistered campus student can reserve a surplus offer", claimFail.status === 200 && Boolean(orderIdFail), claimFail.json?.message);
+  const beforeFail = await db.collection("offers").findOne({ _id: offerId });
+  ok("second reservation takes the slot", beforeFail?.slotsRemaining === 1, `left=${beforeFail?.slotsRemaining}`);
+  const payFail = await act(stu4Cookie, "payOrder", { orderId: orderIdFail, outcome: "fail" });
+  ok("failed student payment is rejected", payFail.status === 400 && /failed|released/i.test(payFail.json?.message || ""), payFail.json?.message);
+  const afterFail = await db.collection("offers").findOne({ _id: offerId });
+  ok("failed payment releases the inventory slot", afterFail?.slotsRemaining === 2, `left=${afterFail?.slotsRemaining}`);
+  const failedOrder = await db.collection("orders").findOne({ _id: orderIdFail });
+  const failTicket = await db.collection("tickets").findOne({ eventId, studentId: stu4._id, source: "offer" });
+  ok("failed payment leaves a cancelled order and no ticket", failedOrder?.status === "cancelled" && !failedOrder?.paidAt && !failTicket, `status=${failedOrder?.status}`);
+
+  const payOk = await act(stu2Cookie, "payOrder", { orderId: orderId1, outcome: "success" });
+  const claimToken = payOk.json?.data?.token;
+  const payRef = payOk.json?.data?.reference;
+  ok("student payment succeeds and issues a token", payOk.status === 200 && /^FF-/.test(claimToken || "") && /^STU-/.test(payRef || ""), payOk.json?.message);
+  const paidOrder1 = await db.collection("orders").findOne({ _id: orderId1 });
+  ok("paid order stores payment reference and paid time", paidOrder1?.status === "paid" && paidOrder1?.paymentReference === payRef && Boolean(paidOrder1?.paidAt), `status=${paidOrder1?.status}`);
+  const payDuplicate = await act(stu2Cookie, "payOrder", { orderId: orderId1, outcome: "success" });
+  ok("student order cannot be paid twice", payDuplicate.status === 400, payDuplicate.json?.message);
+  const offersAfterPay = await db.collection("offers").findOne({ _id: offerId });
+  ok("paid order does not decrement the slot again", offersAfterPay?.slotsRemaining === 2, `left=${offersAfterPay?.slotsRemaining}`);
+
+  // Concurrency / overselling: 5 students race for the remaining 2 slots.
+  const raceUsers = [];
+  for (let i = 0; i < 5; i++) {
+    const id = `user-race-${i}`;
+    raceUsers.push({
+      _id: id,
+      googleId: `g-race-${i}`,
+      email: `race${i}@example.com`,
+      name: `Race Student ${i}`,
+      roles: ["student"],
+      activeRole: "student",
+      profile: { rollNo: `RACE-${i}`, department: "B.Tech CSE", year: "2nd year", campus: "Chitkara University, Punjab" },
+      restaurantId: null,
+      createdAt: now,
+    });
+  }
+  await db.collection("users").insertMany(raceUsers);
+  const raceCookies = await Promise.all(raceUsers.map((u) => cookieFor(u._id)));
+  const raceResults = await Promise.all(raceCookies.map((cookie) => act(cookie, "claimOffer", { offerId })));
+  const raceWins = raceResults.filter((r) => r.status === 200 && r.json?.data?.orderId);
+  ok("simultaneous reservations never oversell", raceWins.length === 2, `wins=${raceWins.length} of ${raceResults.length}`);
+  const orderAfterRace = await db.collection("offers").findOne({ _id: offerId });
+  ok("offer is sold out with zero remaining and never negative", orderAfterRace?.slotsRemaining === 0 && orderAfterRace?.status === "sold-out", `left=${orderAfterRace?.slotsRemaining} status=${orderAfterRace?.status}`);
+  const racePays = await Promise.all(
+    raceWins.map((win) => {
+      const idx = raceResults.findIndex((r) => r === win);
+      return act(raceCookies[idx], "payOrder", { orderId: win.json.data.orderId, outcome: "success" });
+    }),
+  );
+  ok("race winners can pay their reserved orders", racePays.every((p) => p.status === 200 && p.json?.ok === true), racePays.map((p) => p.json?.message).join(" | "));
+  const paidStudentOrders = await db.collection("orders").find({ offerId, status: "paid" }).toArray();
+  ok("three paid student orders exist for the offer", paidStudentOrders.length === 3, `paid=${paidStudentOrders.length}`);
+  const raceResell = await act(stu3Cookie, "claimOffer", { offerId });
+  ok("sold-out offer rejects further reservations", raceResell.status === 400, raceResell.json?.message);
+
+  const redeem = await act(orgCookie, "redeem", { token: claimToken });
+  ok("organiser redeems student order token", redeem.status === 200 && redeem.json?.ok === true, redeem.json?.message);
+  const collectedOrder = await db.collection("orders").findOne({ _id: orderId1 });
+  ok("redeeming marks the student order collected", collectedOrder?.status === "collected", `status=${collectedOrder?.status}`);
+  const redeemDup = await act(orgCookie, "redeem", { token: claimToken });
   ok("duplicate redemption blocked", redeemDup.status === 400 && /duplicate|already/i.test(redeemDup.json?.message || ""), redeemDup.json?.message);
-  const redeemEventToken = await act(restCookieAfter, "redeem", { token: ticket1?.token });
+  const redeemEventToken = await act(orgCookie, "redeem", { token: ticket1?.token });
   ok("event meal token redeems once", redeemEventToken.status === 200, redeemEventToken.json?.message);
-  const redeemEventTokenAgain = await act(restCookieAfter, "redeem", { token: ticket1?.token });
+  const redeemEventTokenAgain = await act(orgCookie, "redeem", { token: ticket1?.token });
   ok("event meal token cannot redeem twice", redeemEventTokenAgain.status === 400, redeemEventTokenAgain.json?.message);
 
-  // --- 8. payments: offline needs kitchen confirmation; online is a sandbox checkout ---
+  // --- 8. payments: offline is recorded and confirmed by the organiser; online is a sandbox checkout ---
   const payOff = await act(orgCookie, "payOffline", { eventId });
   ok("organiser records offline payment", payOff.status === 200 && payOff.json?.ok === true, payOff.json?.message);
   const pays = await db.collection("payments").find({ eventId }).toArray();
-  ok("offline payment is pending until the kitchen confirms", pays.length === 1 && pays[0].method === "offline" && pays[0].status === "pending", `status=${pays[0]?.status}`);
-  ok("offline payment amount is 7*100 + 200 + 1*80 = 980", pays[0]?.amount === 980, `amount=${pays[0]?.amount}`);
-  const orgConfirm = await act(orgCookie, "confirmOffline", { paymentId: pays[0]._id });
-  ok("organiser cannot confirm their own offline payment", orgConfirm.status === 400, orgConfirm.json?.message);
+  ok("offline payment is pending until confirmed", pays.length === 1 && pays[0].method === "offline" && pays[0].status === "pending", `status=${pays[0]?.status}`);
+  ok("offline payment amount is event meals only: 6*100 + 200 = 800 (student purchases excluded)", pays[0]?.amount === 800, `amount=${pays[0]?.amount}`);
+  const stuConfirm = await act(stuCookie, "confirmOffline", { paymentId: pays[0]._id });
+  ok("student cannot confirm an offline payment", stuConfirm.status === 400, stuConfirm.json?.message);
   const payAgainPending = await act(orgCookie, "payOffline", { eventId });
   ok("second payment is blocked while one is pending", payAgainPending.status === 400 && /already|waiting/i.test(payAgainPending.json?.message || ""), payAgainPending.json?.message);
   const orgStateUnpaid = await api("/api/state", { cookie: orgCookie });
   ok("pending offline payment is not counted as paid", (orgStateUnpaid.json?.state?.payments || []).every((p) => p.status === "pending"));
-  const confirmOff = await act(restCookieAfter, "confirmOffline", { paymentId: pays[0]._id });
-  ok("kitchen confirms receipt of offline payment", confirmOff.status === 200 && confirmOff.json?.ok === true, confirmOff.json?.message);
+  const confirmOff = await act(orgCookie, "confirmOffline", { paymentId: pays[0]._id });
+  ok("organiser confirms receipt of offline payment", confirmOff.status === 200 && confirmOff.json?.ok === true, confirmOff.json?.message);
   const paysAfter = await db.collection("payments").find({ eventId }).toArray();
-  ok("offline payment becomes confirmed after kitchen check", paysAfter[0]?.status === "confirmed" && Boolean(paysAfter[0]?.confirmedBy), `status=${paysAfter[0]?.status}`);
-  const confirmTwice = await act(restCookieAfter, "confirmOffline", { paymentId: pays[0]._id });
+  ok("offline payment becomes confirmed with confirmer recorded", paysAfter[0]?.status === "confirmed" && Boolean(paysAfter[0]?.confirmedBy), `status=${paysAfter[0]?.status}`);
+  const confirmTwice = await act(orgCookie, "confirmOffline", { paymentId: pays[0]._id });
   ok("offline payment cannot be confirmed twice", confirmTwice.status === 400, confirmTwice.json?.message);
   const payAgain = await act(orgCookie, "payOffline", { eventId });
   ok("second offline payment is blocked when settled", payAgain.status === 400 && /already paid/i.test(payAgain.json?.message || ""), payAgain.json?.message);
@@ -379,6 +453,8 @@ try {
   });
   const event2 = create2.json?.data?.eventId;
   ok("second event created", create2.status === 200 && Boolean(event2), create2.json?.message || event2);
+  const accept2 = await act(orgCookie, "bookingDecision", { eventId: event2, decision: "accept" });
+  ok("organiser accepts second booking", accept2.status === 200 && accept2.json?.ok === true, accept2.json?.message);
   const passBefore = await api("/api/state", { cookie: stu3Cookie });
   ok("no gate pass before registration", !passBefore.json?.state?.meta?.passes?.[event2]);
   const reg2 = await act(stu3Cookie, "register", { eventId: event2 });
@@ -396,8 +472,8 @@ try {
   ok("student chooses lunch on second event", meal2.status === 200 && meal2.json?.ok === true, meal2.json?.message);
   const lock2 = await act(orgCookie, "lock", { eventId: event2, quantity: 2 });
   ok("second event locks quantity 2", lock2.status === 200 && lock2.json?.ok === true, lock2.json?.message);
-  const ack2 = await act(restCookieAfter, "ack", { eventId: event2, ack: "accepted" });
-  ok("kitchen accepts second event", ack2.status === 200 && ack2.json?.ok === true, ack2.json?.message);
+  const ack2 = await act(orgCookie, "ack", { eventId: event2, ack: "accepted" });
+  ok("organiser accepts second event", ack2.status === 200 && ack2.json?.ok === true, ack2.json?.message);
 
   const tokensVisible = await api("/api/state", { cookie: orgCookie });
   const validForOrg = (tokensVisible.json?.state?.tickets || []).filter((t) => t.eventId === event2 && t.status === "valid");
@@ -406,13 +482,13 @@ try {
   const ownToken = (ownState.json?.state?.tickets || []).find((t) => t.eventId === event2);
   ok("student still sees their own real token", /^FF-[A-Z0-9]{8}$/.test(ownToken?.token || ""), `token=${ownToken?.token}`);
 
-  const intentAsKitchen = await api("/api/payment/online/intent", { cookie: restCookieAfter, method: "POST", body: { eventId: event2 } });
-  ok("only the organiser can open a payment session", intentAsKitchen.status === 400 && /organiser/i.test(intentAsKitchen.json?.message || ""), intentAsKitchen.json?.message);
+  const intentAsStudent = await api("/api/payment/online/intent", { cookie: stuCookie, method: "POST", body: { eventId: event2 } });
+  ok("only the organiser can open a payment session", intentAsStudent.status === 400 && /organiser/i.test(intentAsStudent.json?.message || ""), intentAsStudent.json?.message);
   const intentRes = await api("/api/payment/online/intent", { cookie: orgCookie, method: "POST", body: { eventId: event2 } });
   const intentId = intentRes.json?.intent?.intentId;
   ok("sandbox checkout session opens with the server bill", intentRes.status === 200 && /^pay_/.test(intentId || "") && intentRes.json?.intent?.amount === 250, `intent=${intentId} amount=${intentRes.json?.intent?.amount}`);
-  const confirmAsKitchen = await api("/api/payment/online/confirm", { cookie: restCookieAfter, method: "POST", body: { intentId } });
-  ok("only the organiser can confirm the online payment", confirmAsKitchen.status === 400 && /organiser/i.test(confirmAsKitchen.json?.message || ""), confirmAsKitchen.json?.message);
+  const confirmAsStudent = await api("/api/payment/online/confirm", { cookie: stuCookie, method: "POST", body: { intentId } });
+  ok("only the organiser can confirm the online payment", confirmAsStudent.status === 400 && /organiser/i.test(confirmAsStudent.json?.message || ""), confirmAsStudent.json?.message);
   const confirmOnline = await api("/api/payment/online/confirm", { cookie: orgCookie, method: "POST", body: { intentId } });
   ok("online payment confirms with the sandbox checkout", confirmOnline.status === 200 && confirmOnline.json?.ok === true, confirmOnline.json?.message);
   const onlinePay = await db.collection("payments").findOne({ reference: intentId });
@@ -422,18 +498,86 @@ try {
   const payAgain2 = await act(orgCookie, "payOffline", { eventId: event2 });
   ok("online settled bill blocks offline payment", payAgain2.status === 400 && /already paid/i.test(payAgain2.json?.message || ""), payAgain2.json?.message);
 
+  // shortfall beyond approved capacity needs an explicit organiser decision and is never silently exceeded
+  const create3 = await act(orgCookie, "createEvent", {
+    name: "Shortfall Decision Test",
+    category: "Seminar",
+    campus: "Chitkara University, Punjab",
+    date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    startTime: "09:00",
+    endTime: "17:00",
+    checkInTime: "11:00",
+    lockDeadline: "12:00",
+    collectionTime: "13:00",
+    expectedRegistrations: 5,
+    confirmedAttendees: 5,
+    guaranteedMeals: 1,
+    flexibleCapacity: 0,
+    mealName: "Snack Box",
+    mealType: "Veg",
+    mealPrice: 100,
+    reservationFee: 0,
+    restaurantId,
+    menuItems: [{ name: "Snack Box", type: "Veg" }],
+  });
+  const event3 = create3.json?.data?.eventId;
+  ok("shortfall test event created", create3.status === 200 && Boolean(event3), create3.json?.message || event3);
+  await act(orgCookie, "bookingDecision", { eventId: event3, decision: "accept" });
+  await act(stuCookie, "register", { eventId: event3 });
+  await act(stu2Cookie, "register", { eventId: event3 });
+  await act(stuCookie, "checkIn", { eventId: event3, meal: null, method: "student-app" });
+  await act(stuCookie, "chooseMeal", { eventId: event3, meal: "collect" });
+  await act(stu2Cookie, "checkIn", { eventId: event3, meal: null, method: "student-app" });
+  await act(stu2Cookie, "chooseMeal", { eventId: event3, meal: "collect" });
+  const lockShort = await act(orgCookie, "lock", { eventId: event3 });
+  ok("lock refuses to silently exceed approved capacity", lockShort.status === 400 && /exceeds|shortfall/i.test(lockShort.json?.message || ""), lockShort.json?.message);
+  const lockShortConfirm = await act(orgCookie, "lock", { eventId: event3, acceptShortfall: true });
+  const shortEventDoc = await db.collection("events").findOne({ _id: event3 });
+  ok(
+    "explicit shortfall confirmation caps final quantity at approved capacity",
+    lockShortConfirm.status === 200 && shortEventDoc?.finalQuantity === 1 && shortEventDoc?.shortfall === 1,
+    `final=${shortEventDoc?.finalQuantity} shortfall=${shortEventDoc?.shortfall}`,
+  );
+
   // old gateway route is gone, oversized bodies are blocked
   const oldRoute = await api("/api/payment/razorpay/order", { cookie: orgCookie, method: "POST", body: { eventId } });
   ok("old razorpay route is removed", oldRoute.status === 404, `status=${oldRoute.status}`);
-  const oversized = await api("/api/action", { cookie: orgCookie, method: "POST", body: { type: "createInvite", payload: { role: "organiser", pad: "x".repeat(70000) } } });
+  const oversized = await api("/api/action", { cookie: orgCookie, method: "POST", body: { type: "lock", payload: { pad: "x".repeat(70000) } } });
   ok("oversized request body is rejected", oversized.status === 413, `status=${oversized.status}`);
+  const crossOrigin = await fetch(BASE + "/api/action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://evil.example", Cookie: orgCookie },
+    body: JSON.stringify({ type: "lock", payload: {} }),
+  });
+  const crossOriginJson = await crossOrigin.json().catch(() => ({}));
+  ok("cross-origin write request is blocked", crossOrigin.status === 403 && /cross-origin/i.test(crossOriginJson?.message || ""), `status=${crossOrigin.status}`);
+  const removedInviteAction = await act(orgCookie, "createInvite", { role: "organiser" });
+  ok("removed createInvite action is rejected", removedInviteAction.status === 400, removedInviteAction.json?.message);
 
   // --- 9. scoped snapshots + pages SSR ---
-  const restState = await api("/api/state", { cookie: restCookieAfter });
-  ok("kitchen snapshot includes own orders and payments only", restState.json?.state?.orders?.length === 1 && restState.json?.state?.payments?.length === 2, `orders=${restState.json?.state?.orders?.length} payments=${restState.json?.state?.payments?.length}`);
-  ok("kitchen sees only its own restaurant", restState.json?.state?.restaurants?.length === 1);
-  const restStudents = restState.json?.state?.students || [];
-  ok("kitchen sees only students from its events", restStudents.length === 4 && !restStudents.some((x) => x.id === stu4._id), `count=${restStudents.length}`);
+  const lurker = { _id: "user-lurker", googleId: "g-lurker", email: "lurker@example.com", name: "Lurker Student", roles: ["student"], activeRole: "student", profile: { rollNo: "LURK-1", department: "BBA", year: "1st year", campus: "Chitkara University, Punjab" }, restaurantId: null, createdAt: now };
+  await db.collection("users").insertOne(lurker);
+  const fullState = await api("/api/state", { cookie: orgCookie });
+  const fullOrders = fullState.json?.state?.orders || [];
+  ok(
+    "organiser snapshot includes only orders for their own events and payments",
+    fullOrders.length >= 4 && fullOrders.every((o) => o.eventId === eventId || o.eventId === event2) && fullState.json?.state?.payments?.length === 2,
+    `orders=${fullOrders.length} payments=${fullState.json?.state?.payments?.length}`,
+  );
+  ok("organiser snapshot includes separate student purchases", fullOrders.some((o) => o.status === "paid" || o.status === "collected"), `orders=${fullOrders.length}`);
+  ok("organiser sees only their own kitchen", fullState.json?.state?.restaurants?.length === 1);
+  const orgVisibleStudents = fullState.json?.state?.students || [];
+  ok(
+    "organiser sees only students who participated in their events",
+    orgVisibleStudents.length >= 4 && !orgVisibleStudents.some((x) => x.id === lurker._id) && orgVisibleStudents.every((x) => x.email === "" || x.id === orgUser._id),
+    `count=${orgVisibleStudents.length}`,
+  );
+  const org2State = await api("/api/state", { cookie: org2Cookie });
+  ok(
+    "second organiser sees no events, orders, or kitchens from the first organiser",
+    (org2State.json?.state?.events || []).length === 0 && (org2State.json?.state?.orders || []).length === 0 && (org2State.json?.state?.restaurants || []).length === 0,
+    `events=${(org2State.json?.state?.events || []).length} orders=${(org2State.json?.state?.orders || []).length}`,
+  );
   for (const [label, path, cookie] of [
     ["organiser", "/organiser", orgCookie],
     ["organiser events", "/organiser/events", orgCookie],
@@ -444,33 +588,61 @@ try {
     ["student home", "/student", stuCookie],
     ["student offers", "/student/offers", stuCookie],
     ["student orders", "/student/orders", stuCookie],
-    ["restaurant home", "/restaurant", restCookieAfter],
-    ["restaurant orders", "/restaurant/orders", restCookieAfter],
-    ["restaurant kitchen", "/restaurant/kitchen", restCookieAfter],
-    ["restaurant capacity", "/restaurant/capacity", restCookieAfter],
-    ["restaurant pickups", "/restaurant/pickups", restCookieAfter],
-    ["restaurant earnings", "/restaurant/earnings", restCookieAfter],
-    ["restaurant swiggy", "/restaurant/swiggy", restCookieAfter],
+    ["organiser bookings", "/organiser/bookings", orgCookie],
+    ["organiser kitchen", "/organiser/kitchen", orgCookie],
+    ["organiser capacity", "/organiser/capacity", orgCookie],
+    ["organiser pickups", "/organiser/pickups", orgCookie],
+    ["organiser earnings", "/organiser/earnings", orgCookie],
+    ["organiser swiggy", "/organiser/swiggy", orgCookie],
   ]) {
     const pageRes = await api(path, { cookie });
     ok(`real page loads: ${label}`, pageRes.status === 200, `status=${pageRes.status}`);
   }
 
   // --- 10. Swiggy routes wired (no token stored yet -> clean error) ---
-  const swiggySearch = await api("/api/swiggy/search", { cookie: restCookieAfter, method: "POST", body: { query: "thali" } });
+  const swiggySearch = await api("/api/swiggy/search", { cookie: orgCookie, method: "POST", body: { query: "thali" } });
   ok("swiggy search requires a connected account", swiggySearch.status === 400 && /not connected/i.test(swiggySearch.json?.message || ""), swiggySearch.json?.message);
+  const swiggyTools = await api("/api/swiggy/tools", { cookie: orgCookie });
+  ok("swiggy tools requires a connected account", swiggyTools.status === 400 && /not connected/i.test(swiggyTools.json?.message || ""), swiggyTools.json?.message);
+  const swiggyToolsStu = await api("/api/swiggy/tools", { cookie: stuCookie });
+  ok("student cannot inspect swiggy tools", swiggyToolsStu.status === 403, `status=${swiggyToolsStu.status}`);
   const swiggySearchStu = await api("/api/swiggy/search", { cookie: stuCookie, method: "POST", body: { query: "thali" } });
   ok("student cannot call swiggy search", swiggySearchStu.status === 403, `status=${swiggySearchStu.status}`);
   const swiggyConnectStu = await api("/api/swiggy/connect", { cookie: stuCookie });
   ok("student cannot start swiggy connect", swiggyConnectStu.status === 307 && (swiggyConnectStu.headers.get("location") || "").includes("swiggy_error="), `loc=${(swiggyConnectStu.headers.get("location") || "").slice(0, 80)}`);
-  const swiggyConnect = await api("/api/swiggy/connect", { cookie: restCookieAfter });
+  const swiggyConnect = await api("/api/swiggy/connect", { cookie: orgCookie });
   const loc = swiggyConnect.headers.get("location") || "";
   ok("swiggy connect starts OAuth PKCE redirect", swiggyConnect.status === 307 && loc.startsWith("https://mcp.swiggy.com/auth/authorize"), `status=${swiggyConnect.status} loc=${loc.slice(0, 90)}`);
   ok("swiggy authorize URL has PKCE challenge and state", loc.includes("code_challenge=") && loc.includes("code_challenge_method=S256") && loc.includes("state=") && loc.includes("client_id="));
 
+  // New ordering endpoints: all require an organiser with a connected Swiggy account.
+  const swiggyNewGuards = [
+    ["addresses", "GET", "/api/swiggy/addresses", undefined],
+    ["menu search", "POST", "/api/swiggy/menu", { query: "thali", addressId: "x" }],
+    ["cart", "POST", "/api/swiggy/cart", { action: "fetch" }],
+    ["coupons", "POST", "/api/swiggy/coupons", { action: "fetch" }],
+    ["payment options", "POST", "/api/swiggy/payment-options", {}],
+    ["place order", "POST", "/api/swiggy/order", { action: "place", confirm: true, cart: { items: [] } }],
+    ["order history", "GET", "/api/swiggy/order", undefined],
+  ];
+  for (const [label, method, path, body] of swiggyNewGuards) {
+    const res = await api(path, { cookie: orgCookie, method, body });
+    ok(`swiggy ${label} requires a connected account`, res.status === 400 && /not connected/i.test(res.json?.message || ""), `status=${res.status} msg=${res.json?.message}`);
+    const stuRes = await api(path, { cookie: stuCookie, method, body });
+    ok(`student blocked from swiggy ${label}`, stuRes.status === 403, `status=${stuRes.status}`);
+  }
+  const orderPlaceNoConfirm = await api("/api/swiggy/order", { cookie: orgCookie, method: "POST", body: { action: "place", cart: { items: [] } } });
+  ok("swiggy place order requires explicit confirmation", orderPlaceNoConfirm.status === 400 && /confirm|connected/i.test(orderPlaceNoConfirm.json?.message || ""), orderPlaceNoConfirm.json?.message);
+
   // --- 11. browser rendering pass (client errors, mobile overflow, screenshots) ---
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome", headless: true });
+  } catch {
+    // Fall back to Playwright's bundled Chromium when Chrome is not installed.
+    browser = await chromium.launch({ headless: true });
+  }
   const browserErrors = [];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const bpage = await ctx.newPage();
@@ -493,11 +665,10 @@ try {
   await bpage.waitForTimeout(300);
   await bpage.screenshot({ path: "screenshots/real-login.png" });
   const roles = [
-    ["organiser", orgCookie, ["/organiser", "/organiser/events", `/organiser/events/${eventId}`, "/organiser/analytics", "/organiser/check-in", "/organiser/settings"]],
+    ["organiser", orgCookie, ["/organiser", "/organiser/events", `/organiser/events/${eventId}`, "/organiser/analytics", "/organiser/check-in", "/organiser/bookings", "/organiser/kitchen", "/organiser/capacity", "/organiser/pickups", "/organiser/earnings", "/organiser/swiggy", "/organiser/settings"]],
     ["student", stuCookie, ["/student", "/student/offers", "/student/orders", `/student/ticket/${ticket1?.id}`]],
-    ["restaurant", restCookieAfter, ["/restaurant", "/restaurant/orders", "/restaurant/kitchen", "/restaurant/capacity", "/restaurant/pickups", "/restaurant/earnings", "/restaurant/swiggy"]],
   ];
-  for (const [role, cookie, paths] of roles) {
+  for (const [, cookie, paths] of roles) {
     await ctx.addCookies([{ name: "ff_session", value: cookie.slice("ff_session=".length), domain: "localhost", path: "/" }]);
     for (const path of paths) {
       await bpage.goto(BASE + path, { waitUntil: "networkidle" });
@@ -515,15 +686,15 @@ try {
       await bpage.goto(BASE + "/student", { waitUntil: "networkidle" });
       await bpage.screenshot({ path: "screenshots/real-student.png", fullPage: true });
     }
-    if (role === "restaurant") {
-      await bpage.goto(BASE + "/restaurant/capacity", { waitUntil: "networkidle" });
-      await bpage.screenshot({ path: "screenshots/real-restaurant-capacity.png", fullPage: true });
-      await bpage.goto(BASE + "/restaurant/swiggy", { waitUntil: "networkidle" });
+    if (role === "organiser") {
+      await bpage.goto(BASE + "/organiser/capacity", { waitUntil: "networkidle" });
+      await bpage.screenshot({ path: "screenshots/real-organiser-capacity.png", fullPage: true });
+      await bpage.goto(BASE + "/organiser/swiggy", { waitUntil: "networkidle" });
       await bpage.screenshot({ path: "screenshots/real-swiggy.png", fullPage: true });
     }
   }
   await bpage.setViewportSize({ width: 390, height: 844 });
-  for (const [role, cookie, paths] of roles) {
+  for (const [, cookie, paths] of roles) {
     await ctx.addCookies([{ name: "ff_session", value: cookie.slice("ff_session=".length), domain: "localhost", path: "/" }]);
     for (const path of paths) {
       await bpage.goto(BASE + path, { waitUntil: "networkidle" });

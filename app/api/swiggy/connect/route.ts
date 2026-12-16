@@ -10,15 +10,15 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const loginUrl = new URL("/login", request.url);
   const backWithError = (message: string) => {
-    const url = new URL("/restaurant", request.url);
+    const url = new URL("/organiser/swiggy", request.url);
     url.searchParams.set("swiggy_error", message);
     return NextResponse.redirect(url);
   };
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.redirect(loginUrl);
-    if (user.activeRole !== "restaurant" || !user.restaurantId) {
-      return backWithError("Only a Swiggy partner kitchen can connect an account.");
+    if (user.activeRole !== "organiser") {
+      return backWithError("Sign in as an organiser to connect Swiggy.");
     }
     if (!rateLimit(`swiggy-connect:${user._id}`, 10, 60_000)) {
       return backWithError("Too many attempts. Wait a minute and try again.");
