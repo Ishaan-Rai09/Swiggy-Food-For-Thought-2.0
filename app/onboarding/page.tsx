@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChefHat, Ticket, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, ChefHat, Ticket, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Select } from "@/components/real/ui";
 import { CAMPUSES } from "@/lib/seed";
 import { ROLE_HOME, ROLE_LABEL, roleHome } from "@/lib/role";
+import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/types";
 
 interface SessionUser {
@@ -19,21 +20,24 @@ interface SessionUser {
   restaurantId?: string | null;
 }
 
-const ROLE_CARDS: { role: Role; icon: LucideIcon; description: string }[] = [
+const ROLE_CARDS: { role: Role; icon: LucideIcon; tagline: string; description: string }[] = [
   {
     role: "student",
     icon: Ticket,
-    description: "Open to everyone. Confirm attendance, check in, pick lunch or skip and claim surplus meals. You never pay in the app.",
+    tagline: "You never pay in the app",
+    description: "Open to everyone. Confirm attendance, check in, pick lunch or skip and claim surplus meals.",
   },
   {
     role: "organiser",
     icon: Users,
-    description: "Create events, track check-ins, lock the final count and pay the partner kitchen. The first organiser account can be created without a code.",
+    tagline: "Own the event and the bill",
+    description: "Create events, track check-ins, lock the final count and pay the partner kitchen. The first organiser needs no invite code.",
   },
   {
     role: "restaurant",
     icon: ChefHat,
-    description: "Swiggy partner kitchen. Accept final orders, manage the kitchen queue, release unused slots and redeem tokens. The first partner can be created without a code.",
+    tagline: "Swiggy partner kitchen",
+    description: "Accept final orders, manage the kitchen queue, release unused slots and redeem tokens. The first partner needs no invite code.",
   },
 ];
 
@@ -111,45 +115,54 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-ivory px-4 py-8 sm:py-12">
-      <div className="mx-auto max-w-[860px]">
+    <div className="min-h-dvh bg-ivory px-5 py-8 sm:px-8 sm:py-12">
+      <div className="mx-auto max-w-[940px]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-[8px] bg-orange font-display text-[14px] font-bold text-white">F</span>
-            <span className="font-display text-[15px] font-semibold tracking-tight">FlexiFest</span>
+            <span className="grid size-8 place-items-center rounded-[10px] bg-orange font-grotesk text-[15px] font-bold text-white">F</span>
+            <span className="font-grotesk text-[16px] font-semibold tracking-[-0.02em]">FlexiFest</span>
           </Link>
           {user.roles.length > 0 && (
-            <Link href={roleHome(user.activeRole)} className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-orange hover:text-orange-dark">
+            <Link href={roleHome(user.activeRole)} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-orange hover:text-orange-dark">
               Back to {ROLE_LABEL[user.activeRole ?? user.roles[0]]} <ArrowRight className="size-3.5" />
             </Link>
           )}
         </div>
 
-        <div className="mt-7">
-          <p className="label-xs">Signed in as {user.email}</p>
-          <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight tracking-tight">
-            {user.roles.length === 0 ? `Welcome, ${user.name.split(" ")[0]}. How will you use FlexiFest?` : "Add another role"}
+        <div className="mt-10">
+          <p className="real-eyebrow flex items-center gap-2 text-orange-dark">
+            <span className="inline-block h-px w-5 bg-orange" /> Signed in as {user.email}
+          </p>
+          <h1 className="real-display mt-4 max-w-[760px] text-[34px] text-ink sm:text-[44px]">
+            {user.roles.length === 0 ? (
+              <>
+                Welcome, {user.name.split(" ")[0]}. How will you use <span className="font-serif-accent normal-case text-orange">FlexiFest</span>?
+              </>
+            ) : (
+              "Add another role"
+            )}
           </h1>
-          <p className="mt-2 max-w-[620px] text-[13px] leading-relaxed text-muted">
-            Google confirms your identity. Your role is saved in MongoDB and every page checks it on the server. You can switch roles later from the account menu.
+          <p className="mt-3 max-w-[620px] text-[13.5px] leading-relaxed text-ink-600">
+            Google confirms your identity. Your role is saved in MongoDB and every page checks it on the server. You can switch
+            roles later from the account menu.
           </p>
         </div>
 
         {user.roles.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <span className="text-[11.5px] text-muted">Current roles:</span>
             {user.roles.map((r) => (
               <Badge key={r} tone="orange">{ROLE_LABEL[r]}</Badge>
             ))}
-            <Link href={ROLE_HOME[user.roles[0]]} className="text-[11.5px] text-muted underline-offset-2 hover:underline">
+            <Link href={ROLE_HOME[user.roles[0]]} className="text-[11.5px] text-muted underline-offset-2 hover:text-ink hover:underline">
               Open my workspace
             </Link>
           </div>
         )}
 
-        <form onSubmit={submit} className="mt-5 space-y-4">
+        <form onSubmit={submit} className="mt-8 space-y-5">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {missingRoles.map((card) => {
+            {missingRoles.map((card, i) => {
               const Icon = card.icon;
               const active = selected === card.role;
               return (
@@ -157,33 +170,58 @@ export default function OnboardingPage() {
                   key={card.role}
                   type="button"
                   onClick={() => setSelected(card.role)}
-                  className={`rounded-[10px] border p-4 text-left transition-colors ${
-                    active ? "border-orange bg-orange-tint/40 shadow-[inset_0_0_0_1px_rgba(243,107,53,0.35)]" : "border-line bg-paper hover:border-ink/25"
-                  }`}
+                  aria-pressed={active}
+                  className={cn(
+                    "group flex flex-col rounded-[22px] border p-5 text-left transition-all duration-300",
+                    active
+                      ? "border-ink bg-ink text-ivory shadow-lift"
+                      : "border-line bg-paper hover:border-ink/30 hover:shadow-[0_1px_2px_rgba(23,43,58,0.04),0_16px_36px_-24px_rgba(23,43,58,0.3)]",
+                  )}
                 >
-                  <span className={`grid size-9 place-items-center rounded-[8px] border ${active ? "border-orange/30 bg-paper text-orange-dark" : "border-line bg-sand text-ink-600"}`}>
-                    <Icon className="size-4" />
-                  </span>
-                  <p className="mt-3 font-display text-[14.5px] font-semibold">{ROLE_LABEL[card.role]}</p>
-                  <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">{card.description}</p>
+                  <div className="flex items-center justify-between">
+                    <span className={cn("num text-[11px]", active ? "text-orange" : "text-muted")}>0{i + 1}</span>
+                    <span
+                      className={cn(
+                        "grid size-9 place-items-center rounded-full border transition-colors",
+                        active ? "border-orange/40 bg-orange text-white" : "border-line bg-sand text-ink-600",
+                      )}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                  </div>
+                  <p className={cn("mt-5 font-grotesk text-[19px] font-semibold tracking-[-0.02em]", active ? "text-ivory" : "text-ink")}>
+                    {ROLE_LABEL[card.role]}
+                  </p>
+                  <p className={cn("mt-1 font-mono text-[9.5px] uppercase tracking-[0.1em]", active ? "text-orange" : "text-orange-dark")}>
+                    {card.tagline}
+                  </p>
+                  <p className={cn("mt-2.5 text-[12px] leading-relaxed", active ? "text-ivory/60" : "text-muted")}>
+                    {card.description}
+                  </p>
+                  {active && (
+                    <span className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full bg-orange px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.1em] text-white">
+                      <Check className="size-3" /> Selected
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
           {missingRoles.length === 0 && (
-            <Card className="px-4 py-4 text-[12.5px] text-muted">
+            <Card className="px-5 py-5 text-[12.5px] text-muted">
               This account already has all three roles. Switch between them from the account menu in the header.
             </Card>
           )}
 
           {selected === "student" && (
             <Card>
-              <div className="border-b border-line px-5 py-4">
-                <h2 className="font-display text-[15px] font-semibold">Student profile</h2>
+              <div className="border-b border-line px-5 py-4 sm:px-6 sm:py-5">
+                <p className="real-eyebrow text-orange-dark">Student</p>
+                <h2 className="mt-1.5 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">Student profile</h2>
                 <p className="mt-1 text-[12px] text-muted">This is printed on your check-in pass and shown to the organiser desk.</p>
               </div>
-              <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 sm:px-6">
                 <Field label="Roll number">
                   <Input value={form.rollNo} onChange={(e) => setForm({ ...form, rollNo: e.target.value })} placeholder="STU-2026-014" required />
                 </Field>
@@ -210,13 +248,14 @@ export default function OnboardingPage() {
 
           {selected === "organiser" && (
             <Card>
-              <div className="border-b border-line px-5 py-4">
-                <h2 className="font-display text-[15px] font-semibold">Organiser workspace</h2>
+              <div className="border-b border-line px-5 py-4 sm:px-6 sm:py-5">
+                <p className="real-eyebrow text-orange-dark">Organiser</p>
+                <h2 className="mt-1.5 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">Organiser workspace</h2>
                 <p className="mt-1 text-[12px] text-muted">
                   The first organiser account is created without a code. Later organisers need an invite code from an existing organiser.
                 </p>
               </div>
-              <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 sm:px-6">
                 <Field label="Campus">
                   <Select value={form.campus} onChange={(e) => setForm({ ...form, campus: e.target.value })}>
                     {CAMPUSES.map((c) => (
@@ -233,13 +272,14 @@ export default function OnboardingPage() {
 
           {selected === "restaurant" && (
             <Card>
-              <div className="border-b border-line px-5 py-4">
-                <h2 className="font-display text-[15px] font-semibold">Partner kitchen profile</h2>
+              <div className="border-b border-line px-5 py-4 sm:px-6 sm:py-5">
+                <p className="real-eyebrow text-orange-dark">Swiggy partner</p>
+                <h2 className="mt-1.5 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">Partner kitchen profile</h2>
                 <p className="mt-1 text-[12px] text-muted">
                   The first partner account is created without a code. Later partners need an invite code from an organiser.
                 </p>
               </div>
-              <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 sm:px-6">
                 <Field label="Kitchen name">
                   <Input value={form.restaurantName} onChange={(e) => setForm({ ...form, restaurantName: e.target.value })} placeholder="Campus Kitchen Co." required />
                 </Field>
@@ -260,12 +300,12 @@ export default function OnboardingPage() {
           )}
 
           {error && (
-            <p role="alert" className="rounded-[8px] border border-danger/30 bg-danger-tint px-3.5 py-2.5 text-[12px] leading-relaxed text-danger">
+            <p role="alert" className="rounded-[16px] border border-danger/30 bg-danger-tint px-4 py-3 text-[12px] leading-relaxed text-danger">
               {error}
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
             <p className="max-w-[430px] text-[11px] leading-relaxed text-muted">
               Role changes are stored on your user record in MongoDB and re-checked on every API request.
             </p>

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, Check, CheckCircle2, Clock, MapPin, QrCode, ShoppingBag, Ticket, UtensilsCrossed } from "lucide-react";
-import { Badge, Button, Card, EmptyState } from "@/components/ui";
-import { EventStatusBadge, PageHeader, QrPlate } from "@/components/shared";
+import { Badge, Button, Card, EmptyState } from "@/components/real/ui";
+import { EventStatusBadge, PageHeader, QrPlate } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { checkInPayload } from "@/lib/qr";
 import { clock, countdown, dateLabel } from "@/lib/utils";
@@ -35,14 +35,14 @@ export default function StudentHome() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow={student?.campus ?? state.campus}
         title={`Hi, ${firstName}`}
         description={student ? `${student.rollNo} · ${student.department} · ${student.year}` : state.meta.user.email}
         actions={
           liveOffers.length > 0 ? (
-            <Link href="/student/offers" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange/30 bg-orange-tint px-3.5 text-[13px] font-medium text-orange-dark hover:border-orange/60">
+            <Link href="/student/offers" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange/30 bg-orange-tint px-3.5 text-[13px] font-medium text-orange-dark hover:border-orange/60">
               <ShoppingBag className="size-4" /> {liveOffers.length} surplus meal{liveOffers.length === 1 ? "" : "s"} available
             </Link>
           ) : undefined
@@ -70,7 +70,7 @@ export default function StudentHome() {
             return (
               <Card key={event.id} className="overflow-hidden">
                 <div className="flex items-start gap-3 border-b border-line px-4 py-3.5">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-[8px] border border-orange/25 bg-orange-tint text-orange-dark">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-[14px] border border-orange/25 bg-orange-tint text-orange-dark">
                     <UtensilsCrossed className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -78,22 +78,22 @@ export default function StudentHome() {
                       <EventStatusBadge status={event.status} />
                       {registered && <Badge tone="positive" dot>You are confirmed</Badge>}
                     </div>
-                    <h2 className="mt-1.5 font-display text-[16px] font-semibold leading-tight">{event.name}</h2>
+                    <h2 className="mt-1.5 font-grotesk text-[16px] font-semibold leading-tight">{event.name}</h2>
                     <p className="mt-0.5 text-[11.5px] text-muted">{event.category} · {dateLabel(event.date)}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 divide-x divide-line border-b border-line">
                   <div className="px-4 py-3">
-                    <p className="label-xs">Lunch</p>
+                    <p className="real-eyebrow">Lunch</p>
                     <p className="num mt-1 text-[13px] font-medium">{clock(event.collectionTime)}</p>
                   </div>
                   <div className="px-4 py-3">
-                    <p className="label-xs">Kitchen</p>
+                    <p className="real-eyebrow">Kitchen</p>
                     <p className="mt-1 truncate text-[12px] font-medium" title={restaurant?.name}>{restaurant?.name ?? "—"}</p>
                   </div>
                   <div className="px-4 py-3">
-                    <p className="label-xs">Meal</p>
+                    <p className="real-eyebrow">Meal</p>
                     <p className="mt-1 truncate text-[12px] font-medium">{event.mealName}</p>
                   </div>
                 </div>
@@ -117,7 +117,7 @@ export default function StudentHome() {
 
                   {!expired && registered && !checkin && event.status === "confirmed" && (
                     <>
-                      <div className="flex flex-col items-center gap-3 rounded-[10px] border border-line bg-sand/40 px-4 py-4 sm:flex-row sm:items-center">
+                      <div className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-sand/40 px-4 py-4 sm:flex-row sm:items-center">
                         <QrPlate value={checkInPayload(event.id, userId)} size={104} />
                         <div className="min-w-0 flex-1">
                           <p className="text-[12.5px] font-semibold text-ink">Show this gate pass at the desk</p>
@@ -137,7 +137,7 @@ export default function StudentHome() {
 
                   {!expired && checkin && !checkin.meal && event.status === "confirmed" && (
                     <>
-                      <div className="flex items-center gap-2 rounded-[8px] border border-positive/25 bg-positive-tint px-3 py-2 text-[12px] text-ink-600">
+                      <div className="flex items-center gap-2 rounded-[14px] border border-positive/25 bg-positive-tint px-3 py-2 text-[12px] text-ink-600">
                         <Check className="size-3.5 text-positive" /> You are checked in at {new Date(checkin.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
                       </div>
                       <p className="text-[12.5px] font-semibold text-ink">Will you collect lunch at {clock(event.collectionTime)}?</p>
@@ -152,7 +152,7 @@ export default function StudentHome() {
 
                   {checkin && checkin.meal === "collect" && (
                     <>
-                      <div className="flex items-center justify-between gap-3 rounded-[8px] border border-positive/25 bg-positive-tint px-3.5 py-3">
+                      <div className="flex items-center justify-between gap-3 rounded-[14px] border border-positive/25 bg-positive-tint px-3.5 py-3">
                         <div>
                           <p className="text-[12.5px] font-semibold text-ink">Lunch confirmed</p>
                           <p className="mt-0.5 text-[11px] text-ink-600">Your organiser covers this meal. No payment needed.</p>

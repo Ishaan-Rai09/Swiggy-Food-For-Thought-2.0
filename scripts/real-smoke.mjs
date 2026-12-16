@@ -352,6 +352,20 @@ try {
     if (m.type() === "error") browserErrors.push(m.text());
   });
   bpage.on("pageerror", (e) => browserErrors.push("pageerror: " + e.message));
+  await bpage.goto(BASE + "/", { waitUntil: "networkidle" });
+  const landingText = (await bpage.locator("body").innerText()).trim();
+  ok("browser renders landing", landingText.length > 400, `len=${landingText.length}`);
+  for (let y = 0; y < 9000; y += 500) {
+    await bpage.evaluate((v) => window.scrollTo(0, v), y);
+    await bpage.waitForTimeout(140);
+  }
+  await bpage.waitForTimeout(900);
+  await bpage.evaluate(() => window.scrollTo(0, 0));
+  await bpage.waitForTimeout(500);
+  await bpage.screenshot({ path: "screenshots/real-landing.png", fullPage: true });
+  await bpage.goto(BASE + "/login", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(300);
+  await bpage.screenshot({ path: "screenshots/real-login.png" });
   const roles = [
     ["organiser", orgCookie, ["/organiser", "/organiser/events", `/organiser/events/${eventId}`, "/organiser/analytics", "/organiser/check-in", "/organiser/settings"]],
     ["student", stuCookie, ["/student", "/student/offers", "/student/orders", `/student/ticket/${ticket1?.id}`]],
@@ -391,6 +405,13 @@ try {
       const overflow = await bpage.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
       ok(`no mobile overflow: ${path}`, overflow <= 1, `overflow=${overflow}`);
     }
+  }
+  await ctx.clearCookies();
+  for (const path of ["/", "/login"]) {
+    await bpage.goto(BASE + path, { waitUntil: "networkidle" });
+    await bpage.waitForTimeout(250);
+    const overflow = await bpage.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
+    ok(`no mobile overflow: ${path}`, overflow <= 1, `overflow=${overflow}`);
   }
   ok("no browser console or page errors on real pages", browserErrors.length === 0, browserErrors.slice(0, 3).join(" | "));
   await browser.close();

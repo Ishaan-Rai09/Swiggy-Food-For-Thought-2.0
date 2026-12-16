@@ -2,8 +2,8 @@
 
 import { CheckCircle2, QrCode, XCircle } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, EmptyState, Input } from "@/components/ui";
-import { PageHeader, TokenBadge } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState, Input } from "@/components/real/ui";
+import { PageHeader, TokenBadge } from "@/components/real/shared";
 import { QrScanner } from "@/components/qr-scanner";
 import { useReal } from "@/lib/real/store";
 import { parseQr } from "@/lib/qr";
@@ -54,7 +54,7 @@ export default function RestaurantPickupsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Pickups"
         title="Redeem meal tokens"
@@ -89,7 +89,7 @@ export default function RestaurantPickupsPage() {
           </Card>
 
           {feedback && (
-            <div role="status" className={`flex items-start gap-2.5 rounded-[10px] border px-4 py-3 ${feedback.tone === "success" ? "border-positive/30 bg-positive-tint/50" : "border-danger/30 bg-danger-tint/60"}`}>
+            <div role="status" className={`flex items-start gap-2.5 rounded-[20px] border px-4 py-3 ${feedback.tone === "success" ? "border-positive/30 bg-positive-tint/50" : "border-danger/30 bg-danger-tint/60"}`}>
               {feedback.tone === "success" ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-positive" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-danger" />}
               <div>
                 <p className="text-[12.5px] font-semibold text-ink">{feedback.title}</p>

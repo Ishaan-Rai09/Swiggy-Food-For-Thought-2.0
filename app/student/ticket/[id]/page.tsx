@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock } from "lucide-react";
-import { Badge, Card, CardHeader } from "@/components/ui";
-import { PageHeader, QrPlate } from "@/components/shared";
+import { Badge, Card, CardHeader } from "@/components/real/ui";
+import { PageHeader, QrPlate } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { mealPayload } from "@/lib/qr";
 import { clock, dateLabel, money } from "@/lib/utils";
@@ -56,11 +56,11 @@ export default function StudentTicketPage() {
           </div>
           <p className="num mt-4 text-[20px] font-semibold tracking-[0.12em] text-ink">{ticket.token}</p>
           {redeemed ? (
-            <p className="mt-3 flex items-center gap-1.5 rounded-[8px] border border-line bg-sand px-3 py-2 text-[11.5px] text-ink-600">
+            <p className="mt-3 flex items-center gap-1.5 rounded-[14px] border border-line bg-sand px-3 py-2 text-[11.5px] text-ink-600">
               <CheckCircle2 className="size-3.5 text-positive" /> Collected at {ticket.redeemedAt ? new Date(ticket.redeemedAt).toLocaleString("en-IN") : "the counter"}. This token cannot be used again.
             </p>
           ) : (
-            <p className="mt-3 flex items-center gap-1.5 rounded-[8px] border border-line bg-sand px-3 py-2 text-[11.5px] text-ink-600">
+            <p className="mt-3 flex items-center gap-1.5 rounded-[14px] border border-line bg-sand px-3 py-2 text-[11.5px] text-ink-600">
               <Clock className="size-3.5 text-orange" /> Show this at the kitchen counter for your meal. It works once.
             </p>
           )}

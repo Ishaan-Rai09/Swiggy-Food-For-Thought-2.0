@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { ShoppingBag, Ticket } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, EmptyState } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
+import { Badge, Button, Card, EmptyState } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { clock, countdown, dateLabel, money } from "@/lib/utils";
 
@@ -26,14 +26,14 @@ export default function StudentOffersPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Surplus meals"
         title="Claim a discounted surplus meal"
         description="Partner kitchens release unused capacity after the final count locks. You claim a meal with one tap and show the token at the counter. Your organiser is billed — you never pay in this app."
       />
 
-      <div className="flex items-start gap-2.5 rounded-[10px] border border-orange/25 bg-orange-tint/40 px-4 py-3 text-[12px] leading-relaxed text-ink-600">
+      <div className="flex items-start gap-2.5 rounded-[20px] border border-orange/25 bg-orange-tint/40 px-4 py-3 text-[12px] leading-relaxed text-ink-600">
         <Ticket className="mt-0.5 size-4 shrink-0 text-orange-dark" />
         <span>Meals are covered by the organiser of the event. Claiming creates a one-time meal token. It does not create a payment for you.</span>
       </div>
@@ -57,8 +57,8 @@ export default function StudentOffersPage() {
               <Card key={offer.id} className="overflow-hidden">
                 <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3.5">
                   <div className="min-w-0">
-                    <p className="label-xs truncate">{restaurant?.name ?? "Partner kitchen"}</p>
-                    <h2 className="mt-1 font-display text-[15px] font-semibold leading-snug text-ink">{offer.title}</h2>
+                    <p className="real-eyebrow truncate">{restaurant?.name ?? "Partner kitchen"}</p>
+                    <h2 className="mt-1 font-grotesk text-[15px] font-semibold leading-snug text-ink">{offer.title}</h2>
                     <p className="mt-0.5 text-[11px] text-muted">{event ? `${event.name} · ${dateLabel(event.date)}` : ""}</p>
                   </div>
                   <Badge tone="positive" dot>Live</Badge>
@@ -78,7 +78,7 @@ export default function StudentOffersPage() {
                   <p className="text-[10.5px] text-muted">Offer closes in {countdown(offer.expiresAt).toLowerCase()}.</p>
                   {claimedOrder ? (
                     <div className="space-y-2">
-                      <div className="rounded-[8px] border border-positive/25 bg-positive-tint px-3 py-2 text-[11.5px] text-ink-600">
+                      <div className="rounded-[14px] border border-positive/25 bg-positive-tint px-3 py-2 text-[11.5px] text-ink-600">
                         Claimed · token <span className="num font-semibold">{claimedOrder.token}</span>
                       </div>
                       {ticket && (

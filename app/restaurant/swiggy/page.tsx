@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ExternalLink, Plug, RefreshCw, Search, Star, Unplug } from "lucide-react";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import type { SwiggyRestaurant } from "@/lib/real/types";
 
@@ -94,7 +94,7 @@ export default function RestaurantSwiggyPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Swiggy link"
         title="Connect Swiggy and import your live menu"
@@ -103,7 +103,7 @@ export default function RestaurantSwiggyPage() {
       />
 
       {banner && (
-        <div role="status" className={`rounded-[10px] border px-4 py-3 text-[12px] leading-relaxed ${banner.tone === "success" ? "border-positive/30 bg-positive-tint/50 text-ink-600" : "border-danger/30 bg-danger-tint/60 text-danger"}`}>
+        <div role="status" className={`rounded-[20px] border px-4 py-3 text-[12px] leading-relaxed ${banner.tone === "success" ? "border-positive/30 bg-positive-tint/50 text-ink-600" : "border-danger/30 bg-danger-tint/60 text-danger"}`}>
           {banner.text}
         </div>
       )}
@@ -120,7 +120,7 @@ export default function RestaurantSwiggyPage() {
                     Access tokens last 5 days and refresh automatically.
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <a href="/api/swiggy/connect" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand">
+                    <a href="/api/swiggy/connect" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand">
                       <RefreshCw className="size-4" /> Reconnect Swiggy
                     </a>
                     <Button variant="secondary" onClick={() => void disconnect()} icon={<Unplug className="size-4" />}>
@@ -133,7 +133,7 @@ export default function RestaurantSwiggyPage() {
                   <p className="text-[12px] leading-relaxed text-ink-600">
                     Authorise FlexiFest to call Swiggy MCP on your behalf. We only call the menu and restaurant tools for import. Works on localhost without production approval.
                   </p>
-                  <a href="/api/swiggy/connect" className="inline-flex h-10 items-center gap-2 rounded-lg border border-orange bg-orange px-4 text-[13.5px] font-medium text-white hover:bg-orange-dark">
+                  <a href="/api/swiggy/connect" className="inline-flex h-10 items-center gap-2 rounded-full border border-orange bg-orange px-4 text-[13.5px] font-medium text-white hover:bg-orange-dark">
                     <Plug className="size-4" /> Connect Swiggy account
                   </a>
                   <p className="text-[10.5px] leading-relaxed text-muted">

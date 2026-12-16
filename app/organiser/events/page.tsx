@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Plus } from "lucide-react";
-import { Card, CardHeader, EmptyState } from "@/components/ui";
-import { EventStatusBadge, PageHeader } from "@/components/shared";
+import { Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { EventStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { dateLabel, money } from "@/lib/utils";
@@ -13,7 +13,7 @@ export default function OrganiserEventsPage() {
   if (loading || !state) return <div className="py-20 text-center text-[12.5px] text-muted">Loading events…</div>;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="My events"
         title="Events you organise"
@@ -21,7 +21,7 @@ export default function OrganiserEventsPage() {
         actions={
           <Link
             href="/organiser/events/new"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
           >
             <Plus className="size-4" /> Create event
           </Link>
@@ -38,7 +38,7 @@ export default function OrganiserEventsPage() {
             action={
               <Link
                 href="/organiser/events/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
               >
                 <Plus className="size-4" /> Create event
               </Link>

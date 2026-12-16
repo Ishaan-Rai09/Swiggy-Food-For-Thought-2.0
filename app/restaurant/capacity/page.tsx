@@ -2,8 +2,8 @@
 
 import { Lock, Store, Ticket } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
-import { MetricCard, OfferStatusBadge, PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Textarea } from "@/components/real/ui";
+import { MetricCard, OfferStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { capacityView } from "@/lib/engine";
 import { clock, money } from "@/lib/utils";
@@ -24,7 +24,7 @@ export default function RestaurantCapacityPage() {
 
   if (!event) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
         <PageHeader eyebrow="Capacity" title="Capacity management" description="No event bookings yet." />
         <Card>
           <EmptyState icon={<Store className="size-4" />} title="No bookings to manage" description="Capacity release is available after an organiser books your kitchen and locks a final count." />
@@ -38,7 +38,7 @@ export default function RestaurantCapacityPage() {
   const isLocked = event.status === "locked" || event.status === "completed";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Capacity"
         title="Capacity management"
@@ -86,7 +86,7 @@ export default function RestaurantCapacityPage() {
                 <div className="flex justify-between"><span className="text-muted">Unused capacity</span><span className="num font-medium">{capacity.unused} slots</span></div>
                 <div className="flex justify-between"><span className="text-muted">Already released</span><span className="num font-medium">{capacity.released} slots</span></div>
                 <div className="flex justify-between border-t border-line pt-2.5"><span className="font-semibold">Releasable now</span><span className="num font-semibold">{capacity.releasable} slots</span></div>
-                <p className="mt-2 rounded-[8px] border border-line bg-sand/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
+                <p className="mt-2 rounded-[14px] border border-line bg-sand/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
                   Students claim surplus meals for free. You bill the organiser {money(event.mealPrice)} per event meal plus the discounted claim price per surplus meal.
                 </p>
               </div>
@@ -185,7 +185,7 @@ function CapacityForm({
         <Field label="Description for students">
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={200} />
         </Field>
-        <div className="rounded-[8px] border border-line bg-sand/50 px-3.5 py-3 text-[11.5px] leading-relaxed text-ink-600">
+        <div className="rounded-[14px] border border-line bg-sand/50 px-3.5 py-3 text-[11.5px] leading-relaxed text-ink-600">
           <p className="text-[12px] font-semibold text-ink">Offer preview</p>
           <p className="mt-1">{title} · {slots || 0} slots at {money(Number(price) || 0)}</p>
           <p className="num mt-0.5 text-muted">Potential surplus value {money((Number(slots) || 0) * (Number(price) || 0))} · pickup {clock(pickupStart)}–{clock(pickupEnd)} · hidden until approved</p>

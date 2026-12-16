@@ -1,8 +1,8 @@
 "use client";
 
 import { Wallet } from "lucide-react";
-import { Card, CardHeader, EmptyState } from "@/components/ui";
-import { MetricCard, PageHeader } from "@/components/shared";
+import { Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { MetricCard, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
@@ -30,7 +30,7 @@ export default function RestaurantEarningsPage() {
   const totalPayments = state.payments.reduce((s, p) => s + p.amount, 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Earnings"
         title="Bills and payments"

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Check, Copy, KeyRound, Plus, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, Field, Input, Select } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, Field, Input, Select } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { ROLE_LABEL } from "@/lib/role";
 
@@ -37,7 +37,7 @@ export default function OrganiserSettingsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader eyebrow="Settings" title="Account, roles and invites" description="Roles are assigned once and checked on the server. Invite codes let an organiser add other organisers and Swiggy partner kitchens." />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[0.9fr_1.1fr]">
@@ -46,7 +46,7 @@ export default function OrganiserSettingsPage() {
             <CardHeader eyebrow="Account" title={meta.user.name} description={meta.user.email} />
             <div className="space-y-3 px-5 py-4">
               <div>
-                <p className="label-xs mb-1.5">Roles on this account</p>
+                <p className="real-eyebrow mb-1.5">Roles on this account</p>
                 <div className="flex flex-wrap gap-1.5">
                   {meta.user.roles.map((r) => (
                     <Badge key={r} tone={r === meta.user.activeRole ? "orange" : "neutral"} dot={r === meta.user.activeRole}>
@@ -112,7 +112,7 @@ export default function OrganiserSettingsPage() {
                   <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="num rounded-[6px] border border-line bg-sand px-2 py-0.5 text-[12.5px] font-semibold tracking-wide">{inv.code}</span>
+                        <span className="num rounded-[10px] border border-line bg-sand px-2 py-0.5 text-[12.5px] font-semibold tracking-wide">{inv.code}</span>
                         <Badge tone={inv.role === "restaurant" ? "orange" : "ink"}>{ROLE_LABEL[inv.role]}</Badge>
                         <Badge tone={used ? "neutral" : expired ? "danger" : "positive"} dot>{used ? "Used" : expired ? "Expired" : "Active"}</Badge>
                       </div>

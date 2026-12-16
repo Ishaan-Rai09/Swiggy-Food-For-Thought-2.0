@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChefHat, Plug, QrCode, Store, Wallet } from "lucide-react";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
-import { AckBadge, EventStatusBadge, MetricCard, PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { AckBadge, EventStatusBadge, MetricCard, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
 import { eventStats } from "@/lib/engine";
@@ -40,7 +40,7 @@ export default function RestaurantHome() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow={`${restaurant?.name ?? "Partner kitchen"} · ${restaurant?.area ?? "Swiggy partner"}`}
         title="Kitchen overview"
@@ -49,7 +49,7 @@ export default function RestaurantHome() {
           state.meta.swiggy.connected ? (
             <Badge tone="positive" dot>Swiggy connected</Badge>
           ) : (
-            <Link href="/restaurant/swiggy" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
+            <Link href="/restaurant/swiggy" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
               <Plug className="size-4" /> Connect Swiggy
             </Link>
           )
@@ -96,9 +96,9 @@ export default function RestaurantHome() {
         {links.map((l) => {
           const Icon = l.icon;
           return (
-            <Link key={l.href} href={l.href} className="rounded-[10px] border border-line bg-paper p-4 transition-colors hover:border-ink/25 hover:bg-sand/40">
+            <Link key={l.href} href={l.href} className="rounded-[20px] border border-line bg-paper p-4 transition-colors hover:border-ink/25 hover:bg-sand/40">
               <div className="flex items-start justify-between gap-2">
-                <span className="grid size-8 place-items-center rounded-[8px] border border-line bg-sand text-ink-600">
+                <span className="grid size-8 place-items-center rounded-[14px] border border-line bg-sand text-ink-600">
                   <Icon className="size-4" />
                 </span>
                 <ArrowRight className="size-4 text-muted" />

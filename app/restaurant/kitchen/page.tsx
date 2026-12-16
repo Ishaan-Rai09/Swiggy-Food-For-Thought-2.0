@@ -1,8 +1,8 @@
 "use client";
 
 import { ChefHat, UtensilsCrossed } from "lucide-react";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { kitchenView } from "@/lib/engine";
 import { clock, dateLabel, money } from "@/lib/utils";
@@ -26,7 +26,7 @@ export default function RestaurantKitchenPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Kitchen queue"
         title="What to prepare today"
@@ -47,8 +47,8 @@ export default function RestaurantKitchenPage() {
               <Card key={event.id} className="overflow-hidden">
                 <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-5 py-4">
                   <div className="min-w-0">
-                    <p className="label-xs">{dateLabel(event.date)} · pickup {clock(event.collectionTime)}</p>
-                    <h2 className="mt-1.5 font-display text-[16px] font-semibold leading-tight text-ink">{event.name}</h2>
+                    <p className="real-eyebrow">{dateLabel(event.date)} · pickup {clock(event.collectionTime)}</p>
+                    <h2 className="mt-1.5 font-grotesk text-[16px] font-semibold leading-tight text-ink">{event.name}</h2>
                     <p className="mt-1 text-[11.5px] text-muted">{event.mealName} · {event.menuItems.map((m) => m.name).join(", ") || "Menu not set"}</p>
                   </div>
                   <Badge tone={event.restaurantAck === "accepted" ? "positive" : "warn"} dot>
@@ -59,13 +59,13 @@ export default function RestaurantKitchenPage() {
                 <div className="px-5 py-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
-                      <p className="label-xs">Total to prepare</p>
+                      <p className="real-eyebrow">Total to prepare</p>
                       <p className="num mt-1 text-[36px] font-medium leading-none text-ink">{view.total}</p>
                       <p className="num mt-2 text-[11.5px] text-muted">
                         {view.eventMeals} organiser meals + {view.offerMeals} claimed surplus meals
                       </p>
                     </div>
-                    <div className="rounded-[8px] border border-line bg-sand/50 px-3 py-2 text-[11.5px] text-ink-600">
+                    <div className="rounded-[14px] border border-line bg-sand/50 px-3 py-2 text-[11.5px] text-ink-600">
                       <p><span className="num font-semibold">{view.eventMeals}</span> at {money(event.mealPrice)}</p>
                       <p className="mt-0.5"><span className="num font-semibold">{view.offerMeals}</span> discounted claims</p>
                     </div>
@@ -73,7 +73,7 @@ export default function RestaurantKitchenPage() {
 
                   {claims.length > 0 && (
                     <div className="mt-4 border-t border-line pt-3">
-                      <p className="label-xs mb-2">Surplus claims to hand out</p>
+                      <p className="real-eyebrow mb-2">Surplus claims to hand out</p>
                       <div className="space-y-1.5">
                         {claims.map((o) => {
                           const s = state.students.find((x) => x.id === o.studentId);
@@ -89,7 +89,7 @@ export default function RestaurantKitchenPage() {
                   )}
 
                   <div className="mt-4 border-t border-line pt-3.5">
-                    <p className="label-xs mb-2">Kitchen status</p>
+                    <p className="real-eyebrow mb-2">Kitchen status</p>
                     <div className="flex flex-wrap gap-2">
                       {STATUS_ORDER.map((s) => (
                         <Button

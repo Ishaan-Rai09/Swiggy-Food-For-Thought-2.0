@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Plus, ScanLine, TrendingDown, UtensilsCrossed } from "lucide-react";
-import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
-import { EventStatusBadge, MetricCard, PageHeader } from "@/components/shared";
+import { Badge, Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { EventStatusBadge, MetricCard, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { dateLabel, money, todayISO } from "@/lib/utils";
 import { eventStats } from "@/lib/engine";
@@ -30,7 +30,7 @@ export default function OrganiserHome() {
   const today = todayISO();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow={state.meta.user.campus || state.campus}
         title="Organiser overview"
@@ -39,13 +39,13 @@ export default function OrganiserHome() {
           <>
             <Link
               href="/organiser/events/new"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
             >
               <Plus className="size-4" /> Create event
             </Link>
             <Link
               href="/organiser/check-in"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand"
             >
               <ScanLine className="size-4" /> Live check-in
             </Link>
@@ -84,7 +84,7 @@ export default function OrganiserHome() {
             action={
               <Link
                 href="/organiser/events/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark"
               >
                 <Plus className="size-4" /> Create event
               </Link>

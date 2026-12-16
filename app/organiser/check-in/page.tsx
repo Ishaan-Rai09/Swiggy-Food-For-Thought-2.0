@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, QrCode, Search, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, CardHeader, EmptyState, Input, Select } from "@/components/ui";
-import { EventStatusBadge, MetricCard, PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState, Input, Select } from "@/components/real/ui";
+import { EventStatusBadge, MetricCard, PageHeader } from "@/components/real/shared";
 import { QrScanner } from "@/components/qr-scanner";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
@@ -31,7 +31,7 @@ export default function OrganiserCheckInPage() {
 
   if (events.length === 0) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
         <PageHeader eyebrow="Live check-in" title="Gate desk" description="The desk is closed when there is no event with an open final count." />
         <Card>
           <EmptyState
@@ -39,7 +39,7 @@ export default function OrganiserCheckInPage() {
             title="No open events"
             description="Create or open an event in confirmed state. Once the final count is locked, check-in closes."
             action={
-              <Link href="/organiser/events" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
+              <Link href="/organiser/events" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
                 My events <ChevronRight className="size-4" />
               </Link>
             }
@@ -109,7 +109,7 @@ export default function OrganiserCheckInPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow={`${event.name} · ${event.campus.split(",")[0]}`}
         title="Live check-in"
@@ -139,7 +139,7 @@ export default function OrganiserCheckInPage() {
         <Card className="border-orange/40 bg-orange-tint/30">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
             <div>
-              <p className="label-xs">{pending.source} · next question</p>
+              <p className="real-eyebrow">{pending.source} · next question</p>
               <p className="mt-1 text-[14px] font-semibold text-ink">{pending.name}, collect lunch or skip?</p>
               <p className="mt-1 text-[11.5px] text-muted">This records the meal request for the kitchen. It takes one tap.</p>
             </div>
@@ -156,7 +156,7 @@ export default function OrganiserCheckInPage() {
       {feedback && (
         <div
           role="status"
-          className={`flex items-start gap-2.5 rounded-[10px] border px-4 py-3 ${
+          className={`flex items-start gap-2.5 rounded-[20px] border px-4 py-3 ${
             feedback.tone === "success" ? "border-positive/30 bg-positive-tint/50" : "border-danger/30 bg-danger-tint/60"
           }`}
         >

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Select } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
-import { FinancePanel } from "@/components/finance-panel";
-import { ForecastPanel } from "@/components/forecast-panel";
+import { Select } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
+import { FinancePanel } from "@/components/real/finance-panel";
+import { ForecastPanel } from "@/components/real/forecast-panel";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
@@ -20,7 +20,7 @@ export default function OrganiserAnalyticsPage() {
 
   if (!event) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
         <PageHeader eyebrow="Analytics" title="Bill and demand analytics" description="No events yet. Create an event to see its financials." />
       </div>
     );
@@ -33,7 +33,7 @@ export default function OrganiserAnalyticsPage() {
   const claimsCount = state.orders.filter((o) => o.eventId === event.id).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Analytics"
         title="Bill, savings and demand"
@@ -53,9 +53,9 @@ export default function OrganiserAnalyticsPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_0.9fr]">
         <ForecastPanel forecast={event.forecast} actual={stats.lunch} />
-        <div className="rounded-[10px] border border-line bg-paper p-5">
-          <p className="label-xs">Live settlement</p>
-          <h3 className="mt-1.5 font-display text-[15px] font-semibold">What you owe the kitchen</h3>
+        <div className="rounded-[20px] border border-line bg-paper p-5">
+          <p className="real-eyebrow">Live settlement</p>
+          <h3 className="mt-1.5 font-grotesk text-[15px] font-semibold">What you owe the kitchen</h3>
           <div className="mt-4 space-y-2.5 text-[12px]">
             <div className="flex justify-between"><span className="text-muted">Locked meals</span><span className="num font-medium">{finance.isLocked ? event.finalQuantity ?? event.guaranteedMeals : "Not locked"}</span></div>
             <div className="flex justify-between"><span className="text-muted">Meal cost</span><span className="num font-medium">{money(finance.mealsBilled * event.mealPrice)}</span></div>

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { ArrowRight, Ticket } from "lucide-react";
-import { Badge, Card, CardHeader, EmptyState } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
+import { Badge, Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { dateLabel, money } from "@/lib/utils";
 
@@ -15,7 +15,7 @@ export default function StudentOrdersPage() {
   const tickets = state.tickets.filter((t) => t.studentId === userId).sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="My meals"
         title="Meal tokens"
@@ -30,7 +30,7 @@ export default function StudentOrdersPage() {
             title="No meal tokens yet"
             description="Check in for an event or claim a surplus meal to get a token."
             action={
-              <Link href="/student" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
+              <Link href="/student" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange bg-orange px-3.5 text-[13px] font-medium text-white hover:bg-orange-dark">
                 Back to events <ArrowRight className="size-4" />
               </Link>
             }

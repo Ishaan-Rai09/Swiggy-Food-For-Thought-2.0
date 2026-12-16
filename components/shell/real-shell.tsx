@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import {
   BarChart3,
   Bell,
@@ -31,7 +32,7 @@ import type { Role } from "@/lib/types";
 import { ROLE_LABEL, roleHome } from "@/lib/role";
 import { cn, relativeTime } from "@/lib/utils";
 import { useReal } from "@/lib/real/store";
-import { Avatar, Badge, Dialog } from "../ui";
+import { Avatar, Badge, Dialog } from "../real/ui";
 import { InstallButton } from "../pwa";
 
 const NAV: Record<Role, { href: string; label: string; icon: LucideIcon; exact?: boolean }[]> = {
@@ -75,7 +76,6 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
 
   const meta = state?.meta.user;
   const unread = state?.notifications.filter((n) => !n.read).length ?? 0;
-  const nav = NAV[role];
   const restaurant = state?.restaurants.find((r) => r.id === state.currentRestaurantId);
   const roles = meta?.roles ?? [];
   const workspace =
@@ -89,17 +89,20 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
 
   return (
     <div className="min-h-dvh bg-ivory">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[236px] flex-col bg-ink lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] flex-col overflow-hidden bg-ink lg:flex">
+        <span className="pointer-events-none absolute -left-24 -top-24 size-[260px] rounded-full bg-orange/20 blur-[90px]" aria-hidden />
+        <span className="pointer-events-none absolute inset-0 real-hairline-dark" aria-hidden />
         <SidebarContent role={role} pathname={pathname} workspace={workspace} workspaceSub={workspaceSub} onDemo={() => setDemoOpen(true)} />
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-[70] lg:hidden">
-          <div className="absolute inset-0 bg-ink/45" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-[270px] flex-col bg-ink">
+          <div className="absolute inset-0 bg-ink/50" onClick={() => setMobileOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col overflow-hidden bg-ink">
+            <span className="pointer-events-none absolute -left-24 -top-24 size-[260px] rounded-full bg-orange/20 blur-[90px]" aria-hidden />
             <button
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-3 rounded-md p-1.5 text-ivory/60 hover:bg-white/10 hover:text-ivory"
+              className="absolute right-3 top-4 z-10 rounded-full p-1.5 text-ivory/60 hover:bg-white/10 hover:text-ivory"
               aria-label="Close menu"
             >
               <X className="size-4" />
@@ -119,19 +122,23 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
         </div>
       )}
 
-      <div className="lg:pl-[236px]">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/95 px-3 sm:px-5">
+      <div className="lg:pl-[252px]">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-ivory px-3 sm:px-6">
           <button
-            className="rounded-md p-2 text-ink-600 hover:bg-ink/5 lg:hidden"
+            className="rounded-full p-2 text-ink-600 hover:bg-ink/5 lg:hidden"
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
           >
             <Menu className="size-[18px]" />
           </button>
-          <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted">
-            <span className="hidden sm:inline">Real workspace</span>
-            <span className="hidden sm:inline">·</span>
-            <span className="truncate font-medium text-ink-600">{role === "restaurant" ? restaurant?.name ?? "Kitchen" : meta?.name ?? ROLE_LABEL[role]}</span>
+          <div className="flex min-w-0 items-center gap-2.5 text-[11.5px] text-muted">
+            <span className="hidden items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-600 sm:inline-flex">
+              <span className="size-1.5 rounded-full bg-orange real-pulse-dot" />
+              {ROLE_LABEL[role]}
+            </span>
+            <span className="truncate font-medium text-ink-600">
+              {role === "restaurant" ? restaurant?.name ?? "Kitchen" : meta?.name ?? ROLE_LABEL[role]}
+            </span>
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
@@ -142,12 +149,12 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
             <div className="relative">
               <button
                 onClick={() => setBellOpen((v) => !v)}
-                className="relative grid size-8 place-items-center rounded-md text-ink-600 transition-colors hover:bg-ink/5"
+                className="relative grid size-9 place-items-center rounded-full text-ink-600 transition-colors hover:bg-ink/[0.06]"
                 aria-label="Notifications"
               >
                 <Bell className="size-[17px]" />
                 {unread > 0 && (
-                  <span className="absolute right-1 top-1 grid min-w-[14px] place-items-center rounded-full bg-orange px-1 font-mono text-[8.5px] font-bold leading-[14px] text-white">
+                  <span className="absolute right-1 top-1 grid min-w-[15px] place-items-center rounded-full bg-orange px-1 font-mono text-[8.5px] font-bold leading-[15px] text-white">
                     {unread}
                   </span>
                 )}
@@ -155,9 +162,9 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
               {bellOpen && (
                 <>
                   <button className="fixed inset-0 z-40 cursor-default" aria-label="Close notifications" onClick={() => setBellOpen(false)} />
-                  <div className="absolute right-0 top-10 z-50 w-[320px] overflow-hidden rounded-[10px] border border-line bg-paper shadow-pop">
-                    <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-                      <p className="text-[12px] font-semibold">Notifications</p>
+                  <div className="absolute right-0 top-11 z-50 w-[320px] overflow-hidden rounded-[20px] border border-line bg-paper shadow-pop">
+                    <div className="flex items-center justify-between border-b border-line px-4 py-3">
+                      <p className="font-grotesk text-[13px] font-semibold">Notifications</p>
                       <button
                         onClick={async () => {
                           await fetch("/api/action", {
@@ -168,14 +175,14 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
                           window.dispatchEvent(new Event("focus"));
                           setBellOpen(false);
                         }}
-                        className="text-[11px] font-medium text-orange hover:text-orange-dark"
+                        className="text-[11px] font-semibold text-orange hover:text-orange-dark"
                       >
                         Mark all read
                       </button>
                     </div>
                     <div className="max-h-[350px] divide-y divide-line overflow-y-auto">
                       {(state?.notifications ?? []).slice(0, 8).map((n) => (
-                        <div key={n.id} className={cn("px-3.5 py-3", !n.read && "bg-orange-tint/25")}>
+                        <div key={n.id} className={cn("px-4 py-3", !n.read && "bg-orange-tint/30")}>
                           <p className="text-[12px] font-semibold leading-snug">{n.title}</p>
                           <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{n.body}</p>
                           <p className="mt-1 text-[10px] text-muted/80">{relativeTime(n.at)}</p>
@@ -193,23 +200,23 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
             <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-8 items-center gap-1.5 rounded-md border border-line pl-1 pr-1.5 transition-colors hover:border-ink/30"
+                className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-paper pl-1 pr-2 transition-colors hover:border-ink/30"
                 aria-label="Account menu"
               >
-                <Avatar name={meta?.name ?? "User"} className="size-6 text-[9px]" />
+                <Avatar name={meta?.name ?? "User"} className="size-7 text-[9.5px]" />
                 <span className="hidden max-w-[110px] truncate text-[11.5px] font-medium text-ink-600 sm:block">{meta?.name ?? "Account"}</span>
                 <ChevronDown className="size-3.5 text-muted" />
               </button>
               {menuOpen && (
                 <>
                   <button className="fixed inset-0 z-40 cursor-default" aria-label="Close account menu" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 top-10 z-50 w-[270px] rounded-[10px] border border-line bg-paper p-1.5 shadow-pop">
-                    <div className="border-b border-line px-2.5 pb-2.5 pt-1.5">
-                      <p className="truncate text-[12.5px] font-semibold text-ink">{meta?.name}</p>
+                  <div className="absolute right-0 top-11 z-50 w-[272px] rounded-[20px] border border-line bg-paper p-2 shadow-pop">
+                    <div className="border-b border-line px-3 pb-3 pt-2">
+                      <p className="truncate font-grotesk text-[13.5px] font-semibold text-ink">{meta?.name}</p>
                       <p className="truncate text-[11px] text-muted">{meta?.email}</p>
                       <Badge tone="orange" className="mt-2">{ROLE_LABEL[role]}</Badge>
                     </div>
-                    <p className="px-2.5 pb-1 pt-2 text-[10px] uppercase tracking-[0.1em] text-muted">Your roles</p>
+                    <p className="real-eyebrow px-3 pb-1 pt-2.5 text-muted">Your roles</p>
                     {roles.map((r) => (
                       <button
                         key={r}
@@ -218,7 +225,7 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
                           if (r !== role) void switchRole(r);
                         }}
                         className={cn(
-                          "flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-[12.5px] hover:bg-sand",
+                          "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] hover:bg-sand",
                           r === role && "bg-sand/70",
                         )}
                       >
@@ -229,7 +236,7 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
                     <Link
                       href="/onboarding"
                       onClick={() => setMenuOpen(false)}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] font-medium text-orange hover:bg-sand"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[12px] font-semibold text-orange hover:bg-sand"
                     >
                       <Plus className="size-3.5" /> Add another role
                     </Link>
@@ -239,7 +246,7 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
                           setMenuOpen(false);
                           void logout();
                         }}
-                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12.5px] text-ink-600 hover:bg-sand"
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[12.5px] text-ink-600 hover:bg-sand"
                       >
                         <LogOut className="size-3.5" /> Sign out
                       </button>
@@ -251,10 +258,23 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1320px] px-3 py-5 sm:px-5 sm:py-6 lg:px-7">{children}</main>
+        <motion.main
+          key={pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10"
+        >
+          {children}
+        </motion.main>
       </div>
 
-      <Dialog open={demoOpen} onClose={() => setDemoOpen(false)} title="Open the demo" description="The original browser-only walkthrough lives at /demo. It uses LocalStorage and does not touch your real data.">
+      <Dialog
+        open={demoOpen}
+        onClose={() => setDemoOpen(false)}
+        title="Open the demo"
+        description="The original browser-only walkthrough lives at /demo. It uses LocalStorage and does not touch your real data."
+      >
         <div className="space-y-4">
           <p className="text-[12.5px] leading-relaxed text-ink-600">
             Use the demo for the guided 90-second pitch: 100 registered, 80 confirmed, 68 meal requests, 12 released slots, 5 purchases, 73 meals, ₹7,000 vs ₹8,000.
@@ -262,13 +282,13 @@ export function RealShell({ role, children }: { role: Role; children: React.Reac
           <div className="flex flex-wrap gap-2">
             <Link
               href="/demo"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-orange bg-orange px-4 text-[13.5px] font-medium text-white hover:bg-orange-dark"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-orange bg-orange px-5 text-[13.5px] font-semibold text-white hover:bg-orange-dark"
             >
               <FlaskConical className="size-4" /> Open /demo
             </Link>
             <button
               onClick={() => setDemoOpen(false)}
-              className="inline-flex h-10 items-center rounded-lg border border-line-strong bg-paper px-4 text-[13.5px] font-medium text-ink hover:bg-sand"
+              className="inline-flex h-10 items-center rounded-full border border-line-strong bg-paper px-5 text-[13.5px] font-semibold text-ink hover:bg-sand"
             >
               Close
             </button>
@@ -297,25 +317,28 @@ function SidebarContent({
   const nav = NAV[role];
   return (
     <>
-      <div className="flex items-center gap-2.5 px-5 pt-5">
-        <Link href={roleHome(role)} onClick={onNavigate} className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-[8px] bg-orange font-display text-[14px] font-bold text-white">F</span>
+      <div className="relative flex items-center gap-3 px-6 pt-6">
+        <Link href={roleHome(role)} onClick={onNavigate} className="flex items-center gap-3">
+          <span className="grid size-9 place-items-center rounded-[12px] bg-orange font-grotesk text-[16px] font-bold text-white shadow-[0_8px_20px_-8px_rgba(243,107,53,0.8)]">F</span>
           <span>
-            <span className="block font-display text-[14px] font-semibold leading-tight text-ivory">FlexiFest</span>
-            <span className="block text-[9.5px] uppercase tracking-[0.16em] text-ivory/45">by Swiggy</span>
+            <span className="block font-grotesk text-[16px] font-semibold leading-tight tracking-[-0.02em] text-ivory">FlexiFest</span>
+            <span className="block font-mono text-[9px] uppercase tracking-[0.18em] text-ivory/40">by Swiggy</span>
           </span>
         </Link>
       </div>
 
-      <div className="mx-3 mt-5 rounded-[9px] border border-white/10 bg-white/[0.045] px-3 py-2.5">
-        <p className="label-xs text-ivory/40">{ROLE_LABEL[role]}</p>
-        <p className="mt-1 truncate text-[12.5px] font-semibold text-ivory">{workspace}</p>
+      <div className="relative mx-4 mt-7 rounded-[16px] border border-white/10 bg-white/[0.045] px-4 py-3.5">
+        <p className="real-eyebrow flex items-center gap-1.5 text-orange">
+          <span className="size-1.5 rounded-full bg-orange real-pulse-dot" />
+          {ROLE_LABEL[role]}
+        </p>
+        <p className="mt-2 truncate font-grotesk text-[14px] font-semibold text-ivory">{workspace}</p>
         <p className="mt-0.5 truncate text-[10.5px] text-ivory/45">{workspaceSub}</p>
       </div>
 
-      <p className="label-xs mt-6 px-5 text-ivory/35">Workspace</p>
-      <nav className="mt-2 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        {nav.map((item) => {
+      <p className="real-eyebrow relative mt-7 px-6 text-ivory/30">Workspace</p>
+      <nav className="relative mt-2 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+        {nav.map((item, index) => {
           const Icon = item.icon;
           const active = isActive(pathname, item.href, item.exact);
           return (
@@ -323,20 +346,26 @@ function SidebarContent({
               key={item.href}
               href={item.href}
               onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-[12.5px] transition-colors",
-                active ? "bg-orange-tint font-semibold text-orange-dark" : "text-ivory/70 hover:bg-white/[0.06] hover:text-ivory",
+                "group flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-[13px] transition-all duration-200",
+                active
+                  ? "bg-ivory font-semibold text-ink shadow-[0_12px_30px_-16px_rgba(0,0,0,0.7)]"
+                  : "text-ivory/65 hover:bg-white/[0.06] hover:text-ivory",
               )}
             >
-              <Icon className={cn("size-4 shrink-0", active ? "text-orange" : "text-ivory/45")} />
-              {item.label}
+              <Icon className={cn("size-4 shrink-0", active ? "text-orange" : "text-ivory/40 group-hover:text-ivory/80")} />
+              <span className="flex-1">{item.label}</span>
+              <span className={cn("font-mono text-[9px] tracking-wider", active ? "text-muted" : "text-ivory/25")}>
+                {String(index + 1).padStart(2, "0")}
+              </span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="border-t border-white/10 px-4 py-4">
-        <button onClick={onDemo} className="flex w-full items-center gap-2 text-[11px] font-medium text-ivory/60 hover:text-ivory">
+      <div className="relative border-t border-white/10 px-5 py-4">
+        <button onClick={onDemo} className="flex w-full items-center gap-2 text-[11px] font-medium text-ivory/55 transition-colors hover:text-ivory">
           <FlaskConical className="size-3.5" /> Open the original demo
         </button>
         <p className="mt-2.5 text-[10px] leading-relaxed text-ivory/35">

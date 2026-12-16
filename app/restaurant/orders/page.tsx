@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { CheckCircle2, ChefHat, Clock, Store } from "lucide-react";
-import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
-import { AckBadge, DataRow, EventStatusBadge, PageHeader } from "@/components/shared";
+import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { AckBadge, DataRow, EventStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
@@ -26,7 +26,7 @@ export default function RestaurantOrdersPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Event bookings"
         title="Bookings with your kitchen"
@@ -53,7 +53,7 @@ export default function RestaurantOrdersPage() {
                       <EventStatusBadge status={event.status} />
                       <AckBadge ack={event.restaurantAck} />
                     </div>
-                    <h2 className="mt-2 font-display text-[16px] font-semibold leading-tight text-ink">{event.name}</h2>
+                    <h2 className="mt-2 font-grotesk text-[16px] font-semibold leading-tight text-ink">{event.name}</h2>
                     <p className="mt-1 text-[11.5px] text-muted">{dateLabel(event.date)} · {event.mealName} · pickup {clock(event.collectionTime)}</p>
                   </div>
                   <span className="num text-[12px] font-medium text-ink">{event.guaranteedMeals} + {event.flexibleCapacity}</span>
@@ -71,7 +71,7 @@ export default function RestaurantOrdersPage() {
                       <DataRow label="Received" value={`${money(paid)}${paid >= finance.finalBill && finance.finalBill > 0 ? " · settled" : finance.finalBill > 0 ? ` · ${money(finance.finalBill - paid)} due` : ""}`} />
                     </>
                   ) : (
-                    <p className="rounded-[8px] border border-line bg-sand/50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
+                    <p className="rounded-[14px] border border-line bg-sand/50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
                       The organiser has not locked the final count yet. At current demand ({stats.lunch} lunch requests) this kitchen would have {Math.max(0, event.guaranteedMeals + event.flexibleCapacity - Math.max(event.guaranteedMeals, Math.min(stats.lunch, event.guaranteedMeals + event.flexibleCapacity)))} unused slots.
                     </p>
                   )}
@@ -92,7 +92,7 @@ export default function RestaurantOrdersPage() {
                     </>
                   )}
                   {isLocked && (
-                    <Link href="/restaurant/capacity" className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-line-strong bg-paper px-3 text-[12.5px] font-medium text-ink hover:bg-sand">
+                    <Link href="/restaurant/capacity" className="inline-flex h-8 items-center gap-1.5 rounded-[12px] border border-line-strong bg-paper px-3 text-[12.5px] font-medium text-ink hover:bg-sand">
                       <Store className="size-3.5" /> Release surplus capacity
                     </Link>
                   )}

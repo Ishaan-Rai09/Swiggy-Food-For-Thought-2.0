@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, CreditCard, Lock, ScanLine, Users } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/ui";
-import { AckBadge, DataRow, EventStatusBadge, MetricCard, OfferStatusBadge, PageHeader } from "@/components/shared";
-import { ForecastPanel } from "@/components/forecast-panel";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/real/ui";
+import { AckBadge, DataRow, EventStatusBadge, MetricCard, OfferStatusBadge, PageHeader } from "@/components/real/shared";
+import { ForecastPanel } from "@/components/real/forecast-panel";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
@@ -133,7 +133,7 @@ export default function OrganiserEventDetail() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link href="/organiser/events" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-600 hover:text-ink">
         <ArrowLeft className="size-3.5" /> All events
       </Link>
@@ -149,7 +149,7 @@ export default function OrganiserEventDetail() {
             {event.status === "confirmed" && (
               <Link
                 href="/organiser/check-in"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand"
               >
                 <ScanLine className="size-4" /> Check-in desk
               </Link>
@@ -187,7 +187,7 @@ export default function OrganiserEventDetail() {
                     <Field label="Final quantity" hint={`Default ${defaultQty} · max ${event.guaranteedMeals + event.flexibleCapacity}`}>
                       <Input type="number" min={event.guaranteedMeals} max={event.guaranteedMeals + event.flexibleCapacity} value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder={String(defaultQty)} />
                     </Field>
-                    <div className="rounded-[8px] border border-line bg-sand/50 p-3.5 text-[11.5px] leading-relaxed text-ink-600">
+                    <div className="rounded-[14px] border border-line bg-sand/50 p-3.5 text-[11.5px] leading-relaxed text-ink-600">
                       <p className="font-semibold text-ink">Why lock?</p>
                       <p className="mt-1">The kitchen cooks the exact count and unlocks its unused capacity for discounted surplus meals.</p>
                     </div>
@@ -205,7 +205,7 @@ export default function OrganiserEventDetail() {
                   <DataRow label="Locked at" value={event.lockedAt ? new Date(event.lockedAt).toLocaleString("en-IN") : "—"} />
                   <DataRow label="Kitchen acknowledgement" value={event.restaurantAck === "accepted" ? "Accepted" : event.restaurantAck === "cannot-fulfil" ? "Cannot fulfil — renegotiate" : "Awaiting kitchen"} />
                   {event.finalQuantity !== null && stats.lunch > event.finalQuantity && (
-                    <p className="rounded-[8px] border border-warn/30 bg-warn-tint/50 px-3 py-2 text-[11.5px] text-ink-600">
+                    <p className="rounded-[14px] border border-warn/30 bg-warn-tint/50 px-3 py-2 text-[11.5px] text-ink-600">
                       {stats.lunch - event.finalQuantity} lunch requests are above the locked quantity. Students may miss lunch unless the kitchen helps.
                     </p>
                   )}
@@ -277,7 +277,7 @@ export default function OrganiserEventDetail() {
             )}
             {eventOrders.length > 0 && (
               <div className="border-t border-line bg-sand/40 px-5 py-3">
-                <p className="label-xs mb-2">Claims</p>
+                <p className="real-eyebrow mb-2">Claims</p>
                 <div className="space-y-1.5">
                   {eventOrders.map((o) => {
                     const student = state.students.find((s) => s.id === o.studentId);
@@ -315,7 +315,7 @@ export default function OrganiserEventDetail() {
                   <DataRow label="Amount due" value={money(due)} />
                   {eventPayments.length > 0 && (
                     <div className="border-t border-line pt-2.5">
-                      <p className="label-xs mb-2">Payments</p>
+                      <p className="real-eyebrow mb-2">Payments</p>
                       {eventPayments.map((p) => (
                         <div key={p.id} className="flex items-center justify-between py-1 text-[11.5px]">
                           <span className="text-ink-600">{p.method === "online" ? "Online" : "Offline"} · <span className="num">{p.reference}</span></span>
@@ -325,7 +325,7 @@ export default function OrganiserEventDetail() {
                     </div>
                   )}
                   {due > 0 && event.restaurantAck !== "accepted" && (
-                    <p className="rounded-[8px] border border-warn/30 bg-warn-tint/50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
+                    <p className="rounded-[14px] border border-warn/30 bg-warn-tint/50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
                       Waiting for the partner kitchen to accept the final order before payment.
                     </p>
                   )}
@@ -348,7 +348,7 @@ export default function OrganiserEventDetail() {
                     </div>
                   )}
                   {due <= 0 && finance.finalBill > 0 && (
-                    <p className="flex items-center gap-1.5 rounded-[8px] border border-positive/25 bg-positive-tint px-3 py-2 text-[11.5px] text-ink-600">
+                    <p className="flex items-center gap-1.5 rounded-[14px] border border-positive/25 bg-positive-tint px-3 py-2 text-[11.5px] text-ink-600">
                       <CheckCircle2 className="size-3.5 text-positive" /> Bill fully settled.
                     </p>
                   )}

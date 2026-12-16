@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CalendarPlus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, Card, CardHeader, Field, Input, Select } from "@/components/ui";
-import { PageHeader } from "@/components/shared";
+import { Button, Card, CardHeader, Field, Input, Select } from "@/components/real/ui";
+import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { CAMPUSES } from "@/lib/seed";
 import { addDaysISO, money } from "@/lib/utils";
@@ -81,7 +81,7 @@ export default function NewEventPage() {
   if (loading || !state) return <div className="py-20 text-center text-[12.5px] text-muted">Loading…</div>;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Create event"
         title="Book a FlexiFest meal plan"
@@ -97,7 +97,7 @@ export default function NewEventPage() {
         </Card>
       )}
 
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} className="space-y-6">
         <Card>
           <CardHeader title="Event details" description="Students at this campus see the event and can confirm attendance." />
           <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -220,7 +220,7 @@ export default function NewEventPage() {
         </Card>
 
         {error && (
-          <p role="alert" className="rounded-[8px] border border-danger/30 bg-danger-tint px-3.5 py-2.5 text-[12px] leading-relaxed text-danger">
+          <p role="alert" className="rounded-[14px] border border-danger/30 bg-danger-tint px-3.5 py-2.5 text-[12px] leading-relaxed text-danger">
             {error}
           </p>
         )}
