@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, CreditCard, Lock, ScanLine, Users } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/ui";
-import { AckBadge, DataRow, EventStatusBadge, ForecastPanel, MetricCard, OfferStatusBadge, PageHeader } from "@/components/shared";
+import { AckBadge, DataRow, EventStatusBadge, MetricCard, OfferStatusBadge, PageHeader } from "@/components/shared";
+import { ForecastPanel } from "@/components/forecast-panel";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
@@ -51,7 +52,8 @@ export default function OrganiserEventDetail() {
     );
   }
 
-  const restaurant = state.restaurants.find((r) => r.id === event.restaurantId);
+  const ev = event;
+  const restaurant = state.restaurants.find((r) => r.id === ev.restaurantId);
   const stats = eventStats(event, state.checkIns);
   const claims = claimsTotal(event.id, state.orders);
   const finance = realFinance(event, stats.lunch, claims);
@@ -68,14 +70,14 @@ export default function OrganiserEventDetail() {
 
   async function lock() {
     setLockBusy(true);
-    const result = await act("lock", { eventId: event.id, quantity: Number(quantity || defaultQty) });
+    const result = await act("lock", { eventId: ev.id, quantity: Number(quantity || defaultQty) });
     setLockBusy(false);
     if (result.ok) toast("Final quantity locked", "success", result.message);
   }
 
   async function payOffline() {
     setPayBusy(true);
-    const result = await act("payOffline", { eventId: event.id });
+    const result = await act("payOffline", { eventId: ev.id });
     setPayBusy(false);
     if (result.ok) toast("Offline payment recorded", "success", result.message);
   }
@@ -86,7 +88,7 @@ export default function OrganiserEventDetail() {
       const res = await fetch("/api/payment/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: event.id }),
+        body: JSON.stringify({ eventId: ev.id }),
       });
       const json = (await res.json()) as { ok: boolean; message?: string; order?: { orderId: string; amount: number; keyId: string } };
       if (!json.ok || !json.order) {
@@ -104,7 +106,7 @@ export default function OrganiserEventDetail() {
         amount: Math.round(json.order.amount * 100),
         currency: "INR",
         name: "Swiggy FlexiFest",
-        description: `Meal bill · ${event.name}`,
+        description: `Meal bill · ${ev.name}`,
         order_id: json.order.orderId,
         theme: { color: "#F36B35" },
         handler: async (resp: RazorpayResponse) => {

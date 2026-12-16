@@ -1,4 +1,4 @@
-import type { Db } from "mongodb";
+import type { Db, Filter } from "mongodb";
 import type {
   AckStatus,
   ActivityItem,
@@ -200,7 +200,7 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
   const role: Role = user.activeRole ?? user.roles[0] ?? "student";
   const campus = user.profile.campus || CAMPUSES[0];
 
-  const eventFilter =
+  const eventFilter: Filter<EventDoc> =
     role === "organiser"
       ? { createdBy: user._id }
       : role === "restaurant"
@@ -322,6 +322,7 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
       campus,
     },
     config: { mongo: true, google: googleConfigured(), razorpay: razorpayConfigured() },
+    serverTime: now(),
     swiggy: {
       connected: Boolean(swiggy),
       userName: swiggy?.userName,
@@ -809,6 +810,9 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const event = await getEvent(db, str(p.eventId, 60));
       if (!event) throw new ActionError("Event not found.");
       if (event.restaurantId !== user.restaurantId) throw new ActionError("This booking belongs to another kitchen.");
+      if (event.status !== "locked" && event.status !== "completed") {
+        throw new ActionError("Capacity release unlocks after the organiser locks the final count.");
+      }
       const slots = Math.max(1, int(p.slots, 0));
       const price = Math.max(1, int(p.price, 0));
       if (!Number.isInteger(slots) || slots < 1) throw new ActionError("Enter at least 1 slot.");
@@ -1090,7 +1094,14 @@ export async function createRazorpayOrderForEvent(db: Db, user: UserDoc, eventId
     receipt: event.id.slice(0, 30),
     notes: { eventId: event.id, userId: user._id },
   });
-  await db.collection("payment_orders").insertOne({
+  await db.collection<{
+    _id: string;
+    razorpayOrderId: string;
+    eventId: string;
+    userId: string;
+    amount: number;
+    createdAt: string;
+  }>("payment_orders").insertOne({
     _id: uid("pord"),
     razorpayOrderId: order.id,
     eventId: event.id,

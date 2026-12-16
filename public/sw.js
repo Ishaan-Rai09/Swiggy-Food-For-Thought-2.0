@@ -1,5 +1,5 @@
 /* Swiggy FlexiFest service worker — offline shell for the demo PWA. */
-const VERSION = "flexifest-v1";
+const VERSION = "flexifest-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

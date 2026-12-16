@@ -36,6 +36,7 @@ export interface RealMeta {
     google: boolean;
     razorpay: boolean;
   };
+  serverTime: string;
   swiggy: {
     connected: boolean;
     userName?: string;

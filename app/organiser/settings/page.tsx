@@ -106,7 +106,7 @@ export default function OrganiserSettingsPage() {
           ) : (
             <div className="divide-y divide-line">
               {state.invites.map((inv) => {
-                const expired = new Date(inv.expiresAt).getTime() <= Date.now();
+                const expired = new Date(inv.expiresAt).getTime() <= new Date(state.meta.serverTime).getTime();
                 const used = Boolean(inv.usedAt);
                 return (
                   <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">

@@ -161,7 +161,7 @@ async function mcpPost(endpoint: string, token: string, body: unknown, sessionId
 }
 
 export async function callSwiggyTool(db: Db, userId: string, tool: string, args: Record<string, unknown>, endpoint = "food") {
-  let token = await getValidToken(db, userId);
+  const token = await getValidToken(db, userId);
   const attempt = async (bearer: string) => {
     const init = await mcpPost(endpoint, bearer, {
       jsonrpc: "2.0",

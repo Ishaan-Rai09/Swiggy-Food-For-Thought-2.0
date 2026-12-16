@@ -20,7 +20,7 @@ export async function createRazorpayOrder(input: { amount: number; receipt: stri
   if (!res.ok || !json.id) {
     throw new Error(json.error?.description || "Razorpay order could not be created");
   }
-  return json;
+  return json as { id: string; amount?: number };
 }
 
 export function verifyRazorpaySignature(orderId: string, paymentId: string, signature: string) {

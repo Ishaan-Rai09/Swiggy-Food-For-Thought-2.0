@@ -43,3 +43,6 @@ next-env.d.ts
 # local demo artifacts
 /demo-server.log
 /screenshots/
+
+# keep env example
+!.env.example

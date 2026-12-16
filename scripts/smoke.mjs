@@ -63,7 +63,7 @@ for (const route of routes) {
 }
 
 // 2. Landing page content
-await page.goto(BASE + "/", { waitUntil: "networkidle" });
+await page.goto(BASE + "/demo", { waitUntil: "networkidle" });
 const landing = await page.locator("body").innerText();
 ok("landing explains the product", landing.includes("Order the right number of meals") && landing.includes("Enter the live demo"));
 ok("landing has honest economics note", landing.includes("FlexiFest is not always cheaper"));
