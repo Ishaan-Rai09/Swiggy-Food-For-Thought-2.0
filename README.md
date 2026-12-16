@@ -18,27 +18,29 @@ Google sign-in only proves **who you are** (verified email). The role is stored 
 Role rules:
 
 - **Student** is open to any signed-in user. Profile: roll number, department, year, campus.
-- **Organiser**: the first organiser account needs no code. Later organisers need an invite code.
-- **Swiggy Partner**: the first partner account needs no code. Later partners need an invite code.
+- **Organiser**: the very first organiser account needs the server setup code (`SETUP_CODE`). Later organisers need an invite code.
+- **Swiggy Partner**: the very first partner account needs the server setup code (`SETUP_CODE`). Later partners need an invite code.
 - Invite codes are created by an organiser in **Settings → Invite codes**. One use, 7-day expiry.
 - One Google account can hold several roles. Add a role from the user menu → **Add another role**, and switch from the account menu.
 
 ## Real app: what is real
 
-- **MongoDB** collections: `users`, `restaurants`, `events`, `checkins`, `tickets`, `offers`, `orders`, `payments`, `activity`, `notifications`, `invites`, `swiggy_connections`, `swiggy_clients`.
+- **MongoDB** collections: `users`, `restaurants`, `events`, `checkins`, `tickets`, `offers`, `orders`, `payments`, `payment_intents`, `payment_locks`, `setup_locks`, `activity`, `notifications`, `invites`, `swiggy_connections`, `swiggy_clients`.
 - **Server-validated actions** in `lib/server/service.ts`. Every write checks the signed-in user, active role and ownership.
 - **Unique indexes** prevent duplicate check-ins, duplicate event tickets, duplicate surplus claims and duplicate redemption.
 - **Atomic token redemption**: `findOneAndUpdate({ token, status: "valid" })`. Two phones scanning at once cannot both succeed.
-- **Snapshots scoped by role**: students get only their own record, check-ins, tickets and orders; organisers see only their own events; partners see only their kitchen's bookings.
+- **Snapshots scoped by role**: students get only their own record, check-ins, tickets and orders; organisers see only students registered to their events; partners see only students who checked in or claimed meals at their kitchen. Student emails and kitchen phone numbers are hidden from other roles. Valid meal tokens are masked for organisers and partners, so a token only works when the student shows it.
+- **Signed gate passes**: the student check-in QR is signed with HMAC using `AUTH_SECRET` and tied to one event and student. The organiser QR scan is rejected unless the pass verifies and has not expired.
 - **Payments**: organiser pays the Swiggy partner kitchen. Students never pay or order.
   - Bill = locked meals × meal price + reservation fee + surplus claims (claim price × claims).
-  - Online: Razorpay Checkout + server-side HMAC signature verification.
-  - Offline: organiser records cash/UPI with a generated reference. Partner sees it in Earnings.
-  - Without `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, the online button is disabled with a note and offline still works.
+  - Online: built-in sandbox checkout (`/api/payment/online/intent` then `/api/payment/online/confirm`). It looks and behaves like a real card/UPI payment sheet, but no real money moves and no card data is sent or stored. The server creates the payment once, rechecks the bill and uses a per-event lock, so double clicks and replays cannot double-record.
+  - Offline: organiser records cash/UPI. It stays `pending` until the partner kitchen taps **Confirm received** in Earnings.
+  - Payments have a unique reference index, so the same payment can never be recorded twice.
+- **Security**: `AUTH_SECRET` must be at least 32 characters in production (sign-in is refused otherwise); 7-day sessions; rate limits on sign-in, actions, payments and Swiggy calls; 64 KB request body cap; security headers (CSP, frame deny, nosniff, referrer and permissions policy); Swiggy tokens encrypted at rest; signed invite/claim/redemption rules; service worker never caches role pages.
 - **Surplus meals**: after the organiser locks the final count, the partner kitchen can release unused slots at a discount. The kitchen approves the offer, students claim a meal (free for them), and the claim price is added to the organiser's bill. Each claim adds one meal to the kitchen queue.
-- **Swiggy MCP** (`mcp.swiggy.com/food`, OAuth 2.1 + PKCE with dynamic client registration):
+- **Swiggy MCP** (`mcp.swiggy.com/food`, OAuth 2.1 + PKCE with dynamic client registration): only an active partner kitchen can connect, search or import.
   - Partner goes to **Swiggy Link → Connect Swiggy account**, authorises on Swiggy with phone + OTP.
-  - Tokens are stored only in MongoDB, never sent to the browser.
+  - Tokens are encrypted with AES-256-GCM before they are stored in MongoDB, never sent to the browser.
   - Search restaurants via `search_restaurants` (after `get_addresses` when the account has a saved address).
   - Import a live menu via `get_restaurant_menu`. Imported dishes become selectable items for events.
   - Localhost works without production approval. Production HTTPS needs the exact redirect URI allowlisted by Swiggy Builders Club.
@@ -59,15 +61,17 @@ cp .env.example .env.local
    - Authorised redirect URI: `http://localhost:3000/api/auth/google/callback`
    - Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
-4. Set `AUTH_SECRET` to a long random string:
+4. Set `AUTH_SECRET` to a long random string (32 characters or more):
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-5. Optional: add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` from a Razorpay account to enable online checkout.
+5. Set `SETUP_CODE` to a private code. The first organiser and the first partner kitchen must enter it on onboarding. Share it only with them.
 
-6. Run:
+6. Online payments need no keys: the sandbox checkout works out of the box.
+
+7. Run:
 
 ```bash
 npm run build
@@ -78,8 +82,8 @@ Open `http://localhost:3000`. The guided demo is at `http://localhost:3000/demo`
 
 ### First-run walkthrough
 
-1. Sign in with Google → choose **Swiggy Partner** (first partner needs no code) → create the kitchen profile.
-2. Sign in with another Google account → choose **Event Organiser** (first organiser needs no code) → create an event with that kitchen.
+1. Sign in with Google → choose **Swiggy Partner** → enter `SETUP_CODE` → create the kitchen profile.
+2. Sign in with another Google account → choose **Event Organiser** → enter `SETUP_CODE` → create an event with that kitchen.
 3. Sign in as a student → choose **Student** → confirm attendance, check in, choose lunch, show the token.
 4. To test all roles with one Google account: as organiser, create an invite code in Settings, then use the account menu → **Add another role** and enter the code.
 
@@ -101,12 +105,13 @@ Demo scenario: 100 registered, 80 confirmed, 60 guaranteed + 20 flexible, 68 lun
 npm run smoke:real
 ```
 
-Starts a temporary in-memory MongoDB, runs the production server on port 3100, and checks 106 items: auth guards, onboarding and invite rules, role redirects, event creation, duplicate check-in, lock, acknowledgement, capacity limits, claims, atomic redemption, offline payments, bill maths, Swiggy OAuth redirect, all real pages in Chrome, mobile overflow and console errors. No real Google, Razorpay or Swiggy account is needed for this test.
+Starts a temporary in-memory MongoDB, runs the production server on port 3100, and checks the full flow: auth guards, setup code and invite rules, role redirects, event creation, signed gate passes, duplicate check-in, lock, acknowledgement, capacity limits, claims, atomic redemption, sandbox online payment, offline payment confirmation, bill maths, snapshot scoping, security headers, Swiggy OAuth redirect, all real pages in Chrome, mobile overflow and console errors. No real Google or Swiggy account is needed for this test.
 
 ## Known limits
 
 - Real Google callback was not tested here because it needs your Google client ID and secret.
-- Razorpay checkout was tested only for the "not configured" path; live payment needs your Razorpay keys and a test payment.
+- Online payment is a realistic sandbox checkout, not a real gateway. It records a confirmed payment in MongoDB and shows a receipt, but no bank or UPI money moves.
+- Rate limits are kept in server memory. On Vercel each instance counts separately; use a shared store (for example Upstash) if you need strict global limits.
 - Swiggy OAuth start and dynamic client registration were tested live. A full Swiggy connect and menu import needs a Swiggy account to complete the phone + OTP step.
 - The demand forecast is a deterministic heuristic, not a trained model and not live Swiggy data.
 - Camera QR scanning and the install prompt still need a real phone to confirm.
@@ -120,8 +125,8 @@ Starts a temporary in-memory MongoDB, runs the production server on port 3100, a
 | Student | `/student`, `/student/offers`, `/student/orders`, `/student/ticket/[id]` |
 | Partner | `/restaurant`, `/restaurant/orders`, `/restaurant/kitchen`, `/restaurant/capacity`, `/restaurant/pickups`, `/restaurant/earnings`, `/restaurant/swiggy` |
 | Demo | `/demo`, `/demo/organiser/*`, `/demo/student/*`, `/demo/restaurant/*` |
-| API | `/api/auth/*`, `/api/session*`, `/api/onboarding`, `/api/state`, `/api/action`, `/api/payment/razorpay/*`, `/api/swiggy/*` |
+| API | `/api/auth/*`, `/api/session*`, `/api/onboarding`, `/api/state`, `/api/action`, `/api/payment/online/*`, `/api/swiggy/*` |
 
 ## Tech
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, MongoDB Node driver 7, `jose` for signed sessions, Razorpay Checkout, Swiggy MCP over streamable HTTP, Playwright for tests.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, MongoDB Node driver 7, `jose` for signed sessions, Lenis smooth scroll, Swiggy MCP over streamable HTTP, Playwright for tests.

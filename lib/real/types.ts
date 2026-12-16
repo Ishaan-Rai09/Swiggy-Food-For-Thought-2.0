@@ -5,8 +5,10 @@ export interface RealPayment {
   eventId: string;
   amount: number;
   method: "online" | "offline";
+  status: "pending" | "confirmed";
   reference: string;
   at: string;
+  confirmedAt?: string | null;
 }
 
 export interface RealInvite {
@@ -34,9 +36,11 @@ export interface RealMeta {
   config: {
     mongo: boolean;
     google: boolean;
-    razorpay: boolean;
+    auth: boolean;
+    online: boolean;
   };
   serverTime: string;
+  passes?: Record<string, string>;
   swiggy: {
     connected: boolean;
     userName?: string;

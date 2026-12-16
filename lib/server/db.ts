@@ -30,6 +30,8 @@ async function ensureIndexes(db: Db) {
         db.collection("orders").createIndex({ offerId: 1, studentId: 1 }, { unique: true }),
         db.collection("invites").createIndex({ code: 1 }, { unique: true }),
         db.collection("payments").createIndex({ eventId: 1 }),
+        db.collection("payments").createIndex({ reference: 1 }, { unique: true }),
+        db.collection("payment_intents").createIndex({ userId: 1 }),
         db.collection("swiggy_connections").createIndex({ userId: 1 }, { unique: true }),
       ]);
     })().catch((err) => {

@@ -39,9 +39,12 @@ export interface PaymentDoc {
   restaurantId: string;
   amount: number;
   method: "online" | "offline";
+  status?: "pending" | "confirmed";
   reference: string;
   at: string;
   recordedBy: string;
+  confirmedBy?: string | null;
+  confirmedAt?: string | null;
 }
 
 export interface PublicUser {

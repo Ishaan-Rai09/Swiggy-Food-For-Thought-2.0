@@ -7,6 +7,7 @@ import type { UserDoc } from "@/lib/server/collections";
 import { roleHome } from "@/lib/role";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const base = appUrl(request.url);
@@ -52,7 +53,7 @@ export async function GET(request: Request) {
       name?: string;
       picture?: string;
     };
-    if (!infoRes.ok || !info.sub || !info.email || info.email_verified === false) {
+    if (!infoRes.ok || !info.sub || !info.email || info.email_verified !== true) {
       return NextResponse.redirect(new URL("/login?error=google_profile", base));
     }
 

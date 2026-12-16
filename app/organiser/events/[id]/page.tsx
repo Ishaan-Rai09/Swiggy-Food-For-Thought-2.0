@@ -7,28 +7,11 @@ import { useState } from "react";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/real/ui";
 import { AckBadge, DataRow, EventStatusBadge, MetricCard, OfferStatusBadge, PageHeader } from "@/components/real/shared";
 import { ForecastPanel } from "@/components/real/forecast-panel";
+import { OnlineCheckout } from "@/components/real/online-checkout";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
 import { clock, dateLabel, money } from "@/lib/utils";
-
-interface RazorpayResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-
-function loadRazorpayScript() {
-  return new Promise<boolean>((resolve) => {
-    if (typeof window === "undefined") return resolve(false);
-    if ("Razorpay" in window) return resolve(true);
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 export default function OrganiserEventDetail() {
   const params = useParams<{ id: string }>();
@@ -37,6 +20,7 @@ export default function OrganiserEventDetail() {
   const [quantity, setQuantity] = useState("");
   const [lockBusy, setLockBusy] = useState(false);
   const [payBusy, setPayBusy] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   if (loading || !state) return <div className="py-20 text-center text-[12.5px] text-muted">Loading event…</div>;
   const event = state.events.find((e) => e.id === eventId);
@@ -60,6 +44,7 @@ export default function OrganiserEventDetail() {
   const paid = paidTotal(event.id, state.payments);
   const due = finance.isLocked ? Math.max(0, finance.finalBill - paid) : 0;
   const eventPayments = state.payments.filter((p) => p.eventId === event.id);
+  const pendingPayment = eventPayments.find((p) => p.status === "pending");
   const eventOffers = state.offers.filter((o) => o.eventId === event.id);
   const eventOrders = state.orders.filter((o) => o.eventId === event.id);
   const registered = event.registeredStudentIds
@@ -82,54 +67,12 @@ export default function OrganiserEventDetail() {
     if (result.ok) toast("Offline payment recorded", "success", result.message);
   }
 
-  async function payOnline() {
-    setPayBusy(true);
-    try {
-      const res = await fetch("/api/payment/razorpay/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: ev.id }),
-      });
-      const json = (await res.json()) as { ok: boolean; message?: string; order?: { orderId: string; amount: number; keyId: string } };
-      if (!json.ok || !json.order) {
-        toast(json.message ?? "Could not start online payment.", "error");
-        return;
-      }
-      const ready = await loadRazorpayScript();
-      if (!ready) {
-        toast("Razorpay checkout script could not load.", "error");
-        return;
-      }
-      const RazorpayCtor = (window as unknown as { Razorpay: new (options: Record<string, unknown>) => { open: () => void } }).Razorpay;
-      const rzp = new RazorpayCtor({
-        key: json.order.keyId,
-        amount: Math.round(json.order.amount * 100),
-        currency: "INR",
-        name: "Swiggy FlexiFest",
-        description: `Meal bill · ${ev.name}`,
-        order_id: json.order.orderId,
-        theme: { color: "#F36B35" },
-        handler: async (resp: RazorpayResponse) => {
-          const verify = await fetch("/api/payment/razorpay/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(resp),
-          });
-          const vj = (await verify.json()) as { ok: boolean; message?: string; state?: typeof state };
-          if (vj.ok && vj.state) {
-            receiveState(vj.state);
-            toast("Online payment confirmed", "success", vj.message);
-          } else {
-            toast(vj.message ?? "Payment verification failed.", "error");
-          }
-        },
-      });
-      rzp.open();
-    } catch {
-      toast("Could not open Razorpay checkout.", "error");
-    } finally {
-      setPayBusy(false);
-    }
+  async function payOfflineNow() {
+    await payOffline();
+  }
+
+  function payOnline() {
+    setCheckoutOpen(true);
   }
 
   return (
@@ -300,7 +243,7 @@ export default function OrganiserEventDetail() {
               eyebrow="Payment"
               title="Pay the partner kitchen"
               description="Payment is between you and the Swiggy partner. Students never pay in this app."
-              action={<Badge tone={due > 0 ? "warn" : finance.isLocked && finance.finalBill > 0 ? "positive" : "neutral"} dot>{due > 0 ? "Due" : finance.isLocked && finance.finalBill > 0 ? "Paid" : "Not billed"}</Badge>}
+              action={<Badge tone={pendingPayment ? "warn" : due > 0 ? "warn" : finance.isLocked && finance.finalBill > 0 ? "positive" : "neutral"} dot>{pendingPayment ? "Pending confirmation" : due > 0 ? "Due" : finance.isLocked && finance.finalBill > 0 ? "Paid" : "Not billed"}</Badge>}
             />
             <div className="space-y-2.5 px-5 py-4">
               {!isLocked ? (
@@ -317,9 +260,12 @@ export default function OrganiserEventDetail() {
                     <div className="border-t border-line pt-2.5">
                       <p className="real-eyebrow mb-2">Payments</p>
                       {eventPayments.map((p) => (
-                        <div key={p.id} className="flex items-center justify-between py-1 text-[11.5px]">
-                          <span className="text-ink-600">{p.method === "online" ? "Online" : "Offline"} · <span className="num">{p.reference}</span></span>
-                          <span className="num">{money(p.amount)}</span>
+                        <div key={p.id} className="flex items-center justify-between gap-2 py-1 text-[11.5px]">
+                          <span className="min-w-0 truncate text-ink-600">
+                            {p.method === "online" ? "Online" : "Offline"} · <span className="num">{p.reference}</span>
+                            {p.status === "pending" && <span className="ml-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-warn">Awaiting kitchen</span>}
+                          </span>
+                          <span className="num shrink-0">{money(p.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -329,21 +275,22 @@ export default function OrganiserEventDetail() {
                       Waiting for the partner kitchen to accept the final order before payment.
                     </p>
                   )}
-                  {due > 0 && event.restaurantAck === "accepted" && (
+                  {due > 0 && event.restaurantAck === "accepted" && pendingPayment && (
+                    <p className="rounded-[14px] border border-warn/30 bg-warn-tint/50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
+                      {money(pendingPayment.amount)} marked as paid offline ({pendingPayment.reference}). The partner kitchen must confirm receipt before the bill is settled.
+                    </p>
+                  )}
+                  {due > 0 && event.restaurantAck === "accepted" && !pendingPayment && (
                     <div className="space-y-2 pt-2">
-                      <Button onClick={payOnline} loading={payBusy} disabled={!state.meta.config.razorpay} className="w-full" icon={<CreditCard className="size-4" />}>
+                      <Button onClick={payOnline} loading={payBusy} className="w-full" icon={<CreditCard className="size-4" />}>
                         Pay {money(due)} online
                       </Button>
-                      {!state.meta.config.razorpay && (
-                        <p className="text-[10.5px] leading-relaxed text-muted">
-                          Online checkout is off. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env.local to enable it.
-                        </p>
-                      )}
-                      <Button onClick={payOffline} loading={payBusy} variant="secondary" className="w-full">
+                      <Button onClick={() => void payOfflineNow()} loading={payBusy} variant="secondary" className="w-full">
                         Record offline payment ({money(due)})
                       </Button>
                       <p className="text-[10.5px] leading-relaxed text-muted">
-                        Offline records cash or UPI paid directly to the kitchen. The kitchen sees the reference. Online uses Razorpay checkout and verifies the signature on the server.
+                        Online opens a secure card or UPI checkout (sandbox mode, no real money moves). Offline records cash or UPI paid
+                        directly to the kitchen; the kitchen must confirm receipt.
                       </p>
                     </div>
                   )}
@@ -372,6 +319,16 @@ export default function OrganiserEventDetail() {
           </Card>
         </div>
       </div>
+
+      <OnlineCheckout
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        eventId={event.id}
+        onPaid={(next, message) => {
+          receiveState(next);
+          toast("Online payment confirmed", "success", message);
+        }}
+      />
     </div>
   );
 }

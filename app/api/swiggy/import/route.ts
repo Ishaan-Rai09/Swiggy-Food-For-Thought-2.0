@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { callSwiggyTool, extractFirstAddressId, extractMenuItems, toMenuItemList } from "@/lib/server/swiggy";
 import { importSwiggyMenuIntoRestaurant } from "@/lib/server/service";
+import { RequestError, readJson } from "@/lib/server/http";
+import { rateLimit, tooManyRequests } from "@/lib/server/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +15,13 @@ export async function POST(request: Request) {
     if (!user.restaurantId || user.activeRole !== "restaurant") {
       return NextResponse.json({ ok: false, message: "Only a Swiggy partner kitchen can import a menu." }, { status: 403 });
     }
-    const body = (await request.json()) as { restaurantId?: string; name?: string; lat?: number; lng?: number };
-    const swiggyRestaurantId = (body.restaurantId || "").trim();
+    if (!rateLimit(`swiggy-import:${user._id}`, 10, 60_000)) {
+      return NextResponse.json(tooManyRequests(), { status: 429 });
+    }
+    const body = await readJson<{ restaurantId?: string; name?: string; lat?: number; lng?: number }>(request);
+    const swiggyRestaurantId = (typeof body.restaurantId === "string" ? body.restaurantId : "").trim().slice(0, 80);
     if (!swiggyRestaurantId) return NextResponse.json({ ok: false, message: "Choose a Swiggy restaurant first." }, { status: 400 });
+    const name = (typeof body.name === "string" ? body.name : "").trim().slice(0, 120) || undefined;
     const db = await getDb();
     let addressId: string | undefined;
     try {
@@ -40,12 +46,16 @@ export async function POST(request: Request) {
     const menu = toMenuItemList(extracted);
     await importSwiggyMenuIntoRestaurant(db, user.restaurantId, {
       swiggyRestaurantId,
-      name: body.name,
+      name,
       menu,
     });
     return NextResponse.json({ ok: true, imported: menu.length, menuItems: menu, itemsWithPrice: extracted });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Swiggy menu import failed.";
+    if (err instanceof RequestError) return NextResponse.json({ ok: false, message: err.message }, { status: err.status });
+    const raw = err instanceof Error ? err.message : "";
+    const message = /not connected|Reconnect|expired|unauthorized|no dishes/i.test(raw)
+      ? raw.slice(0, 160)
+      : "Swiggy menu import failed. Try again in a moment.";
     return NextResponse.json({ ok: false, message }, { status: 400 });
   }
 }

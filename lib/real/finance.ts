@@ -7,7 +7,9 @@ export function claimsTotal(eventId: string, orders: Order[]) {
 }
 
 export function paidTotal(eventId: string, payments: RealPayment[]) {
-  return payments.filter((p) => p.eventId === eventId).reduce((sum, p) => sum + p.amount, 0);
+  return payments
+    .filter((p) => p.eventId === eventId && p.status !== "pending")
+    .reduce((sum, p) => sum + p.amount, 0);
 }
 
 /** Finance model with organiser-billed surplus claims added to the FlexiFest bill. */

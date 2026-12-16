@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, googleConfigured } from "@/lib/server/auth";
+import { authSecretConfigured } from "@/lib/server/crypto";
 import { isDbConfigured } from "@/lib/server/db";
-import { razorpayConfigured } from "@/lib/server/razorpay";
 import { publicUser } from "@/lib/server/collections";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,8 @@ export async function GET() {
   const config = {
     mongo: isDbConfigured(),
     google: googleConfigured(),
-    razorpay: razorpayConfigured(),
+    auth: authSecretConfigured(),
+    online: true,
   };
   if (!isDbConfigured()) {
     return NextResponse.json({ user: null, config });

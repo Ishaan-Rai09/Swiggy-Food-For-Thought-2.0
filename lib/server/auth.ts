@@ -4,13 +4,14 @@ import { SignJWT, jwtVerify } from "jose";
 import type { Role } from "@/lib/types";
 import { roleHome } from "@/lib/role";
 import { getDb } from "./db";
+import { getAuthSecret } from "./crypto";
 import type { UserDoc } from "./collections";
 
 export const SESSION_COOKIE = "ff_session";
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 7;
 
 function secret() {
-  return new TextEncoder().encode(process.env.AUTH_SECRET || "dev-only-insecure-secret-change-me");
+  return new TextEncoder().encode(getAuthSecret());
 }
 
 export interface SessionData {
@@ -86,9 +87,25 @@ export function googleConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
+function isLocalUrl(value: string) {
+  try {
+    const host = new URL(value).hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 export function appUrl(requestUrl?: string) {
-  const base = process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (base) return base.replace(/\/$/, "");
-  if (requestUrl) return new URL(requestUrl).origin;
+  const envBase = (process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || "").replace(/\/$/, "") || null;
+  const requestOrigin = requestUrl ? new URL(requestUrl).origin : null;
+  const vercelHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "").trim();
+  const hosted = Boolean(vercelHost) || process.env.NODE_ENV === "production";
+  // A localhost APP_URL copied from .env.example must never leak into a hosted deploy.
+  if (envBase && !(hosted && isLocalUrl(envBase))) return envBase;
+  if (vercelHost) return `https://${vercelHost}`;
+  if (requestOrigin && !isLocalUrl(requestOrigin)) return requestOrigin;
+  if (envBase) return envBase;
+  if (requestOrigin) return requestOrigin;
   return "http://localhost:3000";
 }

@@ -54,6 +54,7 @@ export default function OnboardingPage() {
     year: YEARS[0],
     campus: CAMPUSES[0],
     inviteCode: "",
+    setupCode: "",
     restaurantName: "",
     area: "",
     cuisine: "",
@@ -93,7 +94,7 @@ export default function OnboardingPage() {
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: selected, inviteCode: form.inviteCode, profile: form }),
+        body: JSON.stringify({ role: selected, inviteCode: form.inviteCode, setupCode: form.setupCode, profile: form }),
       });
       const json = (await res.json()) as { ok: boolean; redirect?: string; message?: string };
       if (!json.ok) {
@@ -252,7 +253,7 @@ export default function OnboardingPage() {
                 <p className="real-eyebrow text-orange-dark">Organiser</p>
                 <h2 className="mt-1.5 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">Organiser workspace</h2>
                 <p className="mt-1 text-[12px] text-muted">
-                  The first organiser account is created without a code. Later organisers need an invite code from an existing organiser.
+                  The very first organiser account needs the server setup code. Later organisers need a single-use invite code from an existing organiser.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 sm:px-6">
@@ -263,8 +264,11 @@ export default function OnboardingPage() {
                     ))}
                   </Select>
                 </Field>
-                <Field label="Invite code" hint="Leave empty only for the first organiser account">
-                  <Input value={form.inviteCode} onChange={(e) => setForm({ ...form, inviteCode: e.target.value })} placeholder="FF-XXXXXX" />
+                <Field label="Setup code" hint="First organiser only">
+                  <Input value={form.setupCode} onChange={(e) => setForm({ ...form, setupCode: e.target.value })} placeholder="From the server admin" autoComplete="off" />
+                </Field>
+                <Field label="Invite code" hint="Later organisers only">
+                  <Input value={form.inviteCode} onChange={(e) => setForm({ ...form, inviteCode: e.target.value.toUpperCase() })} placeholder="FF-XXXXXX" />
                 </Field>
               </div>
             </Card>
@@ -276,7 +280,7 @@ export default function OnboardingPage() {
                 <p className="real-eyebrow text-orange-dark">Swiggy partner</p>
                 <h2 className="mt-1.5 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">Partner kitchen profile</h2>
                 <p className="mt-1 text-[12px] text-muted">
-                  The first partner account is created without a code. Later partners need an invite code from an organiser.
+                  The very first partner kitchen needs the server setup code. Later partners need a single-use invite code from an organiser.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 sm:px-6">
@@ -292,8 +296,11 @@ export default function OnboardingPage() {
                 <Field label="Phone">
                   <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 98xxx xxxxx" required />
                 </Field>
-                <Field label="Invite code" hint="Leave empty only for the first partner account">
-                  <Input value={form.inviteCode} onChange={(e) => setForm({ ...form, inviteCode: e.target.value })} placeholder="FF-XXXXXX" />
+                <Field label="Setup code" hint="First partner kitchen only">
+                  <Input value={form.setupCode} onChange={(e) => setForm({ ...form, setupCode: e.target.value })} placeholder="From the server admin" autoComplete="off" />
+                </Field>
+                <Field label="Invite code" hint="Later partners only">
+                  <Input value={form.inviteCode} onChange={(e) => setForm({ ...form, inviteCode: e.target.value.toUpperCase() })} placeholder="FF-XXXXXX" />
                 </Field>
               </div>
             </Card>

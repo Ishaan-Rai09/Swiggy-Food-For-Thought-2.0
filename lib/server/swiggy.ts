@@ -3,6 +3,8 @@ import type { Db } from "mongodb";
 import type { MenuItem } from "@/lib/types";
 import type { SwiggyMenuItem, SwiggyRestaurant } from "@/lib/real/types";
 import { storeSwiggyConnection } from "./service";
+import { appUrl } from "./auth";
+import { decryptSecret } from "./crypto";
 
 const BASE = "https://mcp.swiggy.com";
 const REDIRECT_PATH = "/api/swiggy/callback";
@@ -17,12 +19,8 @@ interface SwiggyConnection {
   connectedAt: string;
 }
 
-function baseUrl() {
-  return (process.env.APP_URL?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(/\/$/, "");
-}
-
 export function swiggyRedirectUri() {
-  return `${baseUrl()}${REDIRECT_PATH}`;
+  return `${appUrl()}${REDIRECT_PATH}`;
 }
 
 export async function getClientId(db: Db) {
@@ -101,17 +99,18 @@ export async function exchangeSwiggyCode(code: string, verifier: string) {
 }
 
 async function refreshSwiggyToken(db: Db, conn: SwiggyConnection) {
-  if (!conn.refreshToken) throw new Error("Swiggy session expired. Reconnect your Swiggy account.");
+  const refreshToken = decryptSecret(conn.refreshToken);
+  if (!refreshToken) throw new Error("Swiggy session expired. Reconnect your Swiggy account.");
   const res = await fetch(`${BASE}/auth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ grant_type: "refresh_token", refresh_token: conn.refreshToken }),
+    body: JSON.stringify({ grant_type: "refresh_token", refresh_token: refreshToken }),
   });
   const json = (await res.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
   if (!res.ok || !json.access_token) throw new Error(json.error || "Swiggy session refresh failed. Reconnect your Swiggy account.");
   await storeSwiggyConnection(db, conn.userId, {
     access_token: json.access_token,
-    refresh_token: json.refresh_token ?? conn.refreshToken,
+    refresh_token: json.refresh_token ?? refreshToken,
     expires_in: json.expires_in,
     user_id: conn.userName,
   });
@@ -121,7 +120,7 @@ async function refreshSwiggyToken(db: Db, conn: SwiggyConnection) {
 async function getValidToken(db: Db, userId: string) {
   const conn = await db.collection<SwiggyConnection>("swiggy_connections").findOne({ userId });
   if (!conn) throw new Error("Swiggy account is not connected.");
-  if (new Date(conn.expiresAt).getTime() - 60_000 > Date.now()) return conn.accessToken;
+  if (new Date(conn.expiresAt).getTime() - 60_000 > Date.now()) return decryptSecret(conn.accessToken);
   return refreshSwiggyToken(db, conn);
 }
 

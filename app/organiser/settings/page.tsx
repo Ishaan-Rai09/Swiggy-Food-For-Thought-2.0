@@ -77,9 +77,10 @@ export default function OrganiserSettingsPage() {
             <div className="space-y-2 px-5 py-4 text-[12px]">
               <div className="flex items-center justify-between"><span className="text-muted">MongoDB</span><Badge tone={meta.config.mongo ? "positive" : "danger"} dot>{meta.config.mongo ? "Connected" : "Missing MONGODB_URI"}</Badge></div>
               <div className="flex items-center justify-between"><span className="text-muted">Google sign-in</span><Badge tone={meta.config.google ? "positive" : "warn"} dot>{meta.config.google ? "Configured" : "Missing keys"}</Badge></div>
-              <div className="flex items-center justify-between"><span className="text-muted">Razorpay online payments</span><Badge tone={meta.config.razorpay ? "positive" : "neutral"} dot>{meta.config.razorpay ? "Enabled" : "Offline only"}</Badge></div>
+              <div className="flex items-center justify-between"><span className="text-muted">Online checkout</span><Badge tone="positive" dot>Sandbox mode · always on</Badge></div>
+              <div className="flex items-center justify-between"><span className="text-muted">Session secret</span><Badge tone={meta.config.auth ? "positive" : "danger"} dot>{meta.config.auth ? "Strong secret set" : "Missing or too short"}</Badge></div>
               <div className="flex items-center justify-between"><span className="text-muted">Your Swiggy account</span><Badge tone={meta.swiggy.connected ? "positive" : "neutral"} dot>{meta.swiggy.connected ? "Connected" : "Not connected"}</Badge></div>
-              <p className="pt-1 text-[10.5px] leading-relaxed text-muted">Partner kitchens connect their own Swiggy account from their workspace. Organisers pay partners; students never pay.</p>
+              <p className="pt-1 text-[10.5px] leading-relaxed text-muted">Partner kitchens connect their own Swiggy account from their workspace. Organisers pay partners through the sandbox online checkout or an offline payment the kitchen confirms. Students never pay.</p>
             </div>
           </Card>
         </div>

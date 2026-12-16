@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Offline",
@@ -16,12 +17,12 @@ export default function OfflinePage() {
           FlexiFest keeps its demo state on this device. Reconnect to load a page you have not opened yet, or go back
           to the last cached screen.
         </p>
-        <a
-          href="/organiser/dashboard"
-          className="mt-5 inline-flex h-10 items-center justify-center rounded-lg border border-orange bg-orange px-4 text-[13.5px] font-medium text-white"
+        <Link
+          href="/"
+          className="mt-5 inline-flex h-10 items-center justify-center rounded-full border border-orange bg-orange px-5 text-[13.5px] font-semibold text-white"
         >
-          Open organiser dashboard
-        </a>
+          Go to home
+        </Link>
       </div>
     </main>
   );

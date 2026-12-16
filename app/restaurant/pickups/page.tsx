@@ -7,7 +7,7 @@ import { PageHeader, TokenBadge } from "@/components/real/shared";
 import { QrScanner } from "@/components/qr-scanner";
 import { useReal } from "@/lib/real/store";
 import { parseQr } from "@/lib/qr";
-import { money, timeOfDay } from "@/lib/utils";
+import { timeOfDay } from "@/lib/utils";
 
 interface Feedback {
   tone: "success" | "error";
@@ -65,7 +65,7 @@ export default function RestaurantPickupsPage() {
         <Card>
           <CardHeader eyebrow="Scan" title="Scan a meal token" description="Camera uses the browser. Manual entry works everywhere." />
           <div className="px-5 py-4">
-            <QrScanner onDetected={handleScan} manualPlaceholder="FF-XXXXX or flexifest://meal?token=..." manualAction="Redeem" hint="Every redemption is checked on the server against the kitchen and token status." />
+            <QrScanner onDetected={handleScan} manualPlaceholder="FF-XXXXXXXX or flexifest://meal?token=..." manualAction="Redeem" hint="Every redemption is checked on the server against the kitchen and token status." />
           </div>
         </Card>
 
@@ -80,7 +80,7 @@ export default function RestaurantPickupsPage() {
               className="flex flex-wrap items-end gap-2 px-5 py-4"
             >
               <div className="min-w-[180px] flex-1">
-                <Input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="FF-XXXXX" aria-label="Meal token" className="font-mono uppercase" />
+                <Input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="FF-XXXXXXXX" aria-label="Meal token" className="font-mono uppercase" />
               </div>
               <Button type="submit" loading={busy} icon={<QrCode className="size-4" />}>
                 Redeem token
@@ -99,7 +99,7 @@ export default function RestaurantPickupsPage() {
           )}
 
           <Card>
-            <CardHeader title={`${tickets.length} valid token${tickets.length === 1 ? "" : "s"}`} description="Recent valid tokens for your events. Tap one to redeem it manually." />
+            <CardHeader title={`${tickets.length} valid token${tickets.length === 1 ? "" : "s"}`} description="Tokens are hidden until the student shows the QR or reads out the code." />
             {tickets.length === 0 ? (
               <EmptyState icon={<QrCode className="size-4" />} title="No valid tokens" description="Meal tokens appear when students choose lunch or claim a surplus meal." />
             ) : (
@@ -107,21 +107,16 @@ export default function RestaurantPickupsPage() {
                 {tickets.slice(0, 20).map((t) => {
                   const student = state.students.find((s) => s.id === t.studentId);
                   const event = state.events.find((e) => e.id === t.eventId);
-                  const order = state.orders.find((o) => o.token === t.token);
                   return (
                     <div key={t.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
                       <div className="min-w-0">
                         <p className="truncate text-[12.5px] font-medium text-ink">{student?.name ?? "Student"} <span className="num text-muted">· {t.token}</span></p>
                         <p className="mt-0.5 truncate text-[10.5px] text-muted">
-                          {event?.name ?? "Event"} · {t.source === "offer" ? "Surplus meal" : "Event meal"}
-                          {order ? ` · ${money(order.amount)}` : ""} · issued {timeOfDay(t.issuedAt)}
+                          {event?.name ?? "Event"} · {t.source === "offer" ? "Surplus meal" : "Event meal"} · issued {timeOfDay(t.issuedAt)}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
                         <TokenBadge status={t.status} />
-                        <Button size="sm" variant="secondary" onClick={() => void redeemToken(t.token)}>
-                          Redeem
-                        </Button>
                       </div>
                     </div>
                   );

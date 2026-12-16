@@ -97,18 +97,22 @@ export function atTime(baseISO: string, hhmm: string, offsetMinutes = 0) {
   return d;
 }
 
+function randomChars(length: number, alphabet: string) {
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
+
 export function uid(prefix: string) {
-  return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+  return `${prefix}_${randomChars(14, "abcdefghijklmnopqrstuvwxyz0123456789")}`;
 }
 
 const TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function makeToken(prefix = "FF") {
-  let body = "";
-  for (let i = 0; i < 5; i++) {
-    body += TOKEN_ALPHABET[Math.floor(Math.random() * TOKEN_ALPHABET.length)];
-  }
-  return `${prefix}-${body}`;
+  return `${prefix}-${randomChars(8, TOKEN_ALPHABET)}`;
 }
 
 export function initials(name: string) {

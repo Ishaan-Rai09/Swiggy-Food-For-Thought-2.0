@@ -9,7 +9,7 @@ import type { Role } from "@/lib/types";
 
 interface SessionResp {
   user: { id: string; name: string; roles: Role[]; activeRole: Role | null } | null;
-  config: { mongo: boolean; google: boolean; razorpay: boolean };
+  config: { mongo: boolean; google: boolean; auth: boolean; online: boolean };
 }
 
 const ERRORS: Record<string, string> = {
@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
   google_token: "Google did not return a token. Check your client ID, client secret and redirect URI.",
   google_profile: "Google did not return a verified email address.",
   google_failed: "Sign-in failed. Check the server logs and Google OAuth settings.",
+  server_secret: "AUTH_SECRET is missing or shorter than 32 characters. Sign-in is off until the server admin sets it.",
 };
 
 export default function LoginPage() {
@@ -34,13 +35,14 @@ export default function LoginPage() {
         setSession(json);
         if (json.user) router.replace(roleHome(json.user.activeRole));
       })
-      .catch(() => setSession({ user: null, config: { mongo: false, google: false, razorpay: false } }));
+      .catch(() => setSession({ user: null, config: { mongo: false, google: false, auth: false, online: true } }));
   }, [router]);
 
   const config = session?.config;
   const error = errorKey ? ERRORS[errorKey] ?? "Sign-in failed. Try again." : "";
   const mongoMissing = config && !config.mongo;
   const googleMissing = config && !config.google;
+  const authMissing = config && !config.auth;
 
   return (
     <div className="min-h-dvh bg-ivory lg:grid lg:grid-cols-[1.05fr_0.95fr]">
@@ -114,7 +116,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            {(mongoMissing || googleMissing) && (
+            {(mongoMissing || googleMissing || authMissing) && (
               <div className="mt-5 space-y-2 rounded-[18px] border border-warn/30 bg-warn-tint px-4 py-3.5 text-[11.5px] leading-relaxed text-ink-600">
                 <p className="text-[12px] font-semibold text-ink">Setup still needed in .env.local</p>
                 {mongoMissing && (
@@ -131,7 +133,7 @@ export default function LoginPage() {
                   </p>
                 )}
                 <p>
-                  <code className="font-mono text-[11px]">AUTH_SECRET</code> — any long random string.
+                  <code className="font-mono text-[11px]">AUTH_SECRET</code> — a random string of at least 32 characters.
                 </p>
               </div>
             )}
@@ -154,7 +156,8 @@ export default function LoginPage() {
                   {[
                     { label: "MongoDB", ok: config.mongo, detail: config.mongo ? "Connected" : "MONGODB_URI missing" },
                     { label: "Google sign-in", ok: config.google, detail: config.google ? "Configured" : "Client ID or secret missing" },
-                    { label: "Razorpay", ok: config.razorpay, detail: config.razorpay ? "Online payments on" : "Optional · offline recording only" },
+                    { label: "Session secret", ok: config.auth, detail: config.auth ? "Strong secret set" : "Missing or too short" },
+                    { label: "Online checkout", ok: true, detail: "Sandbox mode · always on" },
                   ].map((row) => (
                     <div key={row.label} className="flex items-center justify-between gap-3 text-[12px]">
                       <span className="font-medium text-ink">{row.label}</span>

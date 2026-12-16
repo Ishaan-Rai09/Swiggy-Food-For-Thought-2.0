@@ -1,7 +1,8 @@
 "use client";
 
-import { Wallet } from "lucide-react";
-import { Card, CardHeader, EmptyState } from "@/components/real/ui";
+import { useState } from "react";
+import { CheckCircle2, Wallet } from "lucide-react";
+import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/real/ui";
 import { MetricCard, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
@@ -9,7 +10,8 @@ import { claimsTotal, paidTotal, realFinance } from "@/lib/real/finance";
 import { dateLabel, money } from "@/lib/utils";
 
 export default function RestaurantEarningsPage() {
-  const { state, loading } = useReal();
+  const { state, loading, act, toast } = useReal();
+  const [busyId, setBusyId] = useState("");
   if (loading || !state) return <div className="py-20 text-center text-[12.5px] text-muted">Loading earnings…</div>;
 
   const events = state.events
@@ -27,7 +29,15 @@ export default function RestaurantEarningsPage() {
   const totalPaid = events.reduce((s, r) => s + r.paid, 0);
   const totalDue = events.reduce((s, r) => s + r.due, 0);
   const totalClaims = events.reduce((s, r) => s + r.claims, 0);
-  const totalPayments = state.payments.reduce((s, p) => s + p.amount, 0);
+  const pendingPayments = state.payments.filter((p) => p.status === "pending");
+  const pendingTotal = pendingPayments.reduce((s, p) => s + p.amount, 0);
+
+  async function confirmReceived(paymentId: string) {
+    setBusyId(paymentId);
+    const result = await act("confirmOffline", { paymentId });
+    setBusyId("");
+    if (result.ok) toast("Payment confirmed", "success", result.message);
+  }
 
   return (
     <div className="space-y-6">
@@ -39,13 +49,53 @@ export default function RestaurantEarningsPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard label="Total billed" value={money(totalBilled)} hint={`${events.length} locked booking${events.length === 1 ? "" : "s"}`} icon={<Wallet className="size-4" />} />
-        <MetricCard label="Received" value={money(totalPaid)} hint={`${state.payments.length} payment record${state.payments.length === 1 ? "" : "s"} · ${money(totalPayments)} sum`} />
+        <MetricCard
+          label="Received"
+          value={money(totalPaid)}
+          hint={
+            pendingPayments.length
+              ? `${money(pendingTotal)} offline payment${pendingPayments.length === 1 ? "" : "s"} waiting for your confirmation`
+              : `${state.payments.length} payment record${state.payments.length === 1 ? "" : "s"}`
+          }
+        />
         <MetricCard label="Outstanding" value={money(totalDue)} hint="Due from organisers" emphasis />
         <MetricCard label="Surplus claims" value={money(totalClaims)} hint="Billed to organisers" />
       </div>
 
+      {pendingPayments.length > 0 && (
+        <Card className="border-warn/40">
+          <CardHeader
+            eyebrow="Action needed"
+            title="Confirm offline payments"
+            description="The organiser recorded these as paid in cash or UPI. Confirm only after the money reaches you. Until then the bill is not settled."
+            action={<Badge tone="warn" dot>{pendingPayments.length} waiting</Badge>}
+          />
+          <div className="divide-y divide-line">
+            {pendingPayments.map((p) => {
+              const event = state.events.find((e) => e.id === p.eventId);
+              return (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-semibold text-ink">{event?.name ?? "Event"} · {money(p.amount)}</p>
+                    <p className="num mt-0.5 text-[10.5px] text-muted">
+                      Offline · ref {p.reference} · recorded {new Date(p.at).toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <Button size="sm" loading={busyId === p.id} onClick={() => void confirmReceived(p.id)} icon={<CheckCircle2 className="size-3.5" />}>
+                    Confirm received
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       <Card>
-        <CardHeader title="Booking invoices" description="Breakdown per event. Payment uses Razorpay when keys are set, or records an offline payment." />
+        <CardHeader
+          title="Booking invoices"
+          description="Breakdown per event. Online payments settle at once through the sandbox checkout. Offline payments need your confirmation."
+        />
         {events.length === 0 ? (
           <EmptyState icon={<Wallet className="size-4" />} title="No locked bookings yet" description="Invoices appear after the organiser locks the final count and you accept it." />
         ) : (
@@ -87,17 +137,28 @@ export default function RestaurantEarningsPage() {
 
       {state.payments.length > 0 && (
         <Card>
-          <CardHeader title="Payment records" description="Online payments are verified with the Razorpay signature on the server. Offline payments are recorded by the organiser with a reference." />
+          <CardHeader
+            title="Payment records"
+            description="Online payments are completed through the sandbox checkout and settle at once. Offline payments are recorded by the organiser and settle after you confirm them."
+          />
           <div className="divide-y divide-line">
             {state.payments.map((p) => {
               const event = state.events.find((e) => e.id === p.eventId);
+              const pending = p.status === "pending";
               return (
                 <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[12px]">
-                  <div>
-                    <p className="font-medium text-ink">{event?.name ?? "Event"} · {p.method === "online" ? "Razorpay online" : "Offline"} payment</p>
-                    <p className="num mt-0.5 text-[10.5px] text-muted">Ref {p.reference} · {new Date(p.at).toLocaleString("en-IN")}</p>
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">
+                      {event?.name ?? "Event"} · {p.method === "online" ? "Online payment" : "Offline payment"}
+                    </p>
+                    <p className="num mt-0.5 text-[10.5px] text-muted">
+                      Ref {p.reference} · {new Date(p.at).toLocaleString("en-IN")}
+                    </p>
                   </div>
-                  <span className="num font-semibold text-ink">{money(p.amount)}</span>
+                  <div className="flex items-center gap-2.5">
+                    <Badge tone={pending ? "warn" : "positive"} dot>{pending ? "Awaiting your confirmation" : "Confirmed"}</Badge>
+                    <span className="num font-semibold text-ink">{money(p.amount)}</span>
+                  </div>
                 </div>
               );
             })}

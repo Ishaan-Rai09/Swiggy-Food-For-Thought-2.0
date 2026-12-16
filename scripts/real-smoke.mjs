@@ -78,8 +78,7 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     APP_URL: BASE,
     GOOGLE_CLIENT_ID: "",
     GOOGLE_CLIENT_SECRET: "",
-    RAZORPAY_KEY_ID: "",
-    RAZORPAY_KEY_SECRET: "",
+    SETUP_CODE: "test-setup-code",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -102,6 +101,10 @@ try {
   ok("unauthenticated /organiser redirects to login", anonPage.status === 307 && (anonPage.headers.get("location") || "").includes("/login"), `status=${anonPage.status} location=${anonPage.headers.get("location")}`);
   const landing = await api("/");
   ok("landing page loads with sign in", landing.status === 200 && landing.text.includes("Sign in with Google"));
+  ok(
+    "security headers are set on pages",
+    ["x-content-type-options", "x-frame-options", "content-security-policy", "referrer-policy", "permissions-policy"].every((h) => Boolean(landing.headers.get(h))),
+  );
   const demo = await api("/demo");
   ok("demo landing still loads at /demo", demo.status === 200);
   const loginPage = await api("/login");
@@ -121,23 +124,42 @@ try {
   const stu2Cookie = await cookieFor(stu2._id);
   const stu3Cookie = await cookieFor(stu3._id);
 
+  const restProfile = { restaurantName: "Campus Kitchen Co.", area: "Gate 2", cuisine: "North Indian", phone: "9999999999" };
+  const onbRestNoCode = await api("/api/onboarding", {
+    cookie: restCookie,
+    method: "POST",
+    body: { role: "restaurant", profile: restProfile },
+  });
+  ok("first partner cannot onboard without setup code", onbRestNoCode.status === 400 && /setup code/i.test(onbRestNoCode.json?.message || ""), onbRestNoCode.json?.message);
+  const onbRestBadCode = await api("/api/onboarding", {
+    cookie: restCookie,
+    method: "POST",
+    body: { role: "restaurant", setupCode: "wrong-code", profile: restProfile },
+  });
+  ok("first partner is blocked with a wrong setup code", onbRestBadCode.status === 400 && /setup code/i.test(onbRestBadCode.json?.message || ""), onbRestBadCode.json?.message);
   const onbRest = await api("/api/onboarding", {
     cookie: restCookie,
     method: "POST",
-    body: { role: "restaurant", profile: { restaurantName: "Campus Kitchen Co.", area: "Gate 2", cuisine: "North Indian", phone: "9999999999" } },
+    body: { role: "restaurant", setupCode: "test-setup-code", profile: restProfile },
   });
-  ok("first partner onboarding succeeds without invite", onbRest.status === 200 && onbRest.json?.ok === true, onbRest.json?.message);
+  ok("first partner onboarding succeeds with setup code", onbRest.status === 200 && onbRest.json?.ok === true, onbRest.json?.message);
   const restDoc = await db.collection("users").findOne({ _id: restUser._id });
   const restaurantId = restDoc?.restaurantId;
   const restaurantDoc = restaurantId ? await db.collection("restaurants").findOne({ _id: restaurantId }) : null;
   ok("restaurant profile created in MongoDB", Boolean(restaurantDoc && restaurantDoc.name === "Campus Kitchen Co."), `restaurantId=${restaurantId}`);
 
-  const onbOrg = await api("/api/onboarding", {
+  const onbOrgNoCode = await api("/api/onboarding", {
     cookie: orgCookie,
     method: "POST",
     body: { role: "organiser", profile: { campus: "Chitkara University, Punjab" } },
   });
-  ok("first organiser onboarding succeeds without invite", onbOrg.status === 200 && onbOrg.json?.ok === true, onbOrg.json?.message);
+  ok("first organiser cannot onboard without setup code", onbOrgNoCode.status === 400 && /setup code/i.test(onbOrgNoCode.json?.message || ""), onbOrgNoCode.json?.message);
+  const onbOrg = await api("/api/onboarding", {
+    cookie: orgCookie,
+    method: "POST",
+    body: { role: "organiser", setupCode: "test-setup-code", profile: { campus: "Chitkara University, Punjab" } },
+  });
+  ok("first organiser onboarding succeeds with setup code", onbOrg.status === 200 && onbOrg.json?.ok === true, onbOrg.json?.message);
 
   const onbStu = await api("/api/onboarding", {
     cookie: stuCookie,
@@ -150,6 +172,10 @@ try {
     { _id: { $in: [stu2._id, stu3._id] } },
     { $set: { roles: ["student"], activeRole: "student", profile: { rollNo: "STU-00X", department: "B.Tech CSE", year: "2nd year", campus: "Chitkara University, Punjab" } } },
   );
+
+  const stu4 = { _id: "user-stu-4", googleId: "g-stu-4", email: "student4@example.com", name: "Nisha Student", roles: ["student"], activeRole: "student", profile: { rollNo: "STU-004", department: "B.Tech ECE", year: "1st year", campus: "Chitkara University, Punjab" }, restaurantId: null, createdAt: now };
+  await db.collection("users").insertOne(stu4);
+  const stu4Cookie = await cookieFor(stu4._id);
 
   // second organiser must need an invite code
   const org2 = { _id: "user-org-2", googleId: "g-org-2", email: "org2@example.com", name: "Org Two", roles: [], activeRole: null, profile: {}, restaurantId: null, createdAt: now };
@@ -218,6 +244,13 @@ try {
   }
   const regCount = await db.collection("events").findOne({ _id: eventId });
   ok("three students registered", regCount?.registeredStudentIds?.length === 3, `registered=${regCount?.registeredStudentIds?.length}`);
+  const orgScoped = await api("/api/state", { cookie: orgCookie });
+  const orgStudents = orgScoped.json?.state?.students || [];
+  ok(
+    "organiser sees only students registered for their events",
+    orgStudents.length === 4 && !orgStudents.some((x) => x.id === stu4._id) && orgStudents.every((x) => x.email === "" || x.id === orgUser._id),
+    `count=${orgStudents.length}`,
+  );
 
   const ci1 = await act(stuCookie, "checkIn", { eventId, meal: null, method: "student-app" });
   ok("student 1 checks in", ci1.status === 200 && ci1.json?.ok === true, ci1.json?.message);
@@ -279,6 +312,8 @@ try {
   ok("pending offer cannot be claimed", claimBeforeLive.status === 400, claimBeforeLive.json?.message);
   const live = await act(restCookieAfter, "offerStatus", { offerId, status: "live" });
   ok("kitchen publishes offer", live.status === 200 && live.json?.ok === true, live.json?.message);
+  const claimUnregistered = await act(stu4Cookie, "claimOffer", { offerId });
+  ok("unregistered student cannot claim a surplus meal", claimUnregistered.status === 400 && /register/i.test(claimUnregistered.json?.message || ""), claimUnregistered.json?.message);
   const claim = await act(stu2Cookie, "claimOffer", { offerId });
   const claimToken = claim.json?.data?.token;
   ok("student claims surplus meal", claim.status === 200 && /^FF-/.test(claimToken || ""), claim.json?.message);
@@ -299,19 +334,106 @@ try {
   const redeemEventTokenAgain = await act(restCookieAfter, "redeem", { token: ticket1?.token });
   ok("event meal token cannot redeem twice", redeemEventTokenAgain.status === 400, redeemEventTokenAgain.json?.message);
 
-  // --- 8. payments: offline + due calculation; online fails cleanly without keys ---
-  await act(orgCookie, "payOffline", { eventId });
+  // --- 8. payments: offline needs kitchen confirmation; online is a sandbox checkout ---
+  const payOff = await act(orgCookie, "payOffline", { eventId });
+  ok("organiser records offline payment", payOff.status === 200 && payOff.json?.ok === true, payOff.json?.message);
   const pays = await db.collection("payments").find({ eventId }).toArray();
-  ok("offline payment recorded", pays.length === 1 && pays[0].method === "offline", `amount=${pays[0]?.amount}`);
+  ok("offline payment is pending until the kitchen confirms", pays.length === 1 && pays[0].method === "offline" && pays[0].status === "pending", `status=${pays[0]?.status}`);
   ok("offline payment amount is 7*100 + 200 + 1*80 = 980", pays[0]?.amount === 980, `amount=${pays[0]?.amount}`);
+  const orgConfirm = await act(orgCookie, "confirmOffline", { paymentId: pays[0]._id });
+  ok("organiser cannot confirm their own offline payment", orgConfirm.status === 400, orgConfirm.json?.message);
+  const payAgainPending = await act(orgCookie, "payOffline", { eventId });
+  ok("second payment is blocked while one is pending", payAgainPending.status === 400 && /already|waiting/i.test(payAgainPending.json?.message || ""), payAgainPending.json?.message);
+  const orgStateUnpaid = await api("/api/state", { cookie: orgCookie });
+  ok("pending offline payment is not counted as paid", (orgStateUnpaid.json?.state?.payments || []).every((p) => p.status === "pending"));
+  const confirmOff = await act(restCookieAfter, "confirmOffline", { paymentId: pays[0]._id });
+  ok("kitchen confirms receipt of offline payment", confirmOff.status === 200 && confirmOff.json?.ok === true, confirmOff.json?.message);
+  const paysAfter = await db.collection("payments").find({ eventId }).toArray();
+  ok("offline payment becomes confirmed after kitchen check", paysAfter[0]?.status === "confirmed" && Boolean(paysAfter[0]?.confirmedBy), `status=${paysAfter[0]?.status}`);
+  const confirmTwice = await act(restCookieAfter, "confirmOffline", { paymentId: pays[0]._id });
+  ok("offline payment cannot be confirmed twice", confirmTwice.status === 400, confirmTwice.json?.message);
   const payAgain = await act(orgCookie, "payOffline", { eventId });
   ok("second offline payment is blocked when settled", payAgain.status === 400 && /already paid/i.test(payAgain.json?.message || ""), payAgain.json?.message);
-  const onlineNoKeys = await api("/api/payment/razorpay/order", { cookie: orgCookie, method: "POST", body: { eventId } });
-  ok("online payment fails cleanly without Razorpay keys", onlineNoKeys.status === 400 && /not configured/i.test(onlineNoKeys.json?.message || ""), onlineNoKeys.json?.message);
+
+  // second event: signed gate pass + simulated online checkout
+  const create2 = await act(orgCookie, "createEvent", {
+    name: "Online Payment Check",
+    category: "Workshop",
+    campus: "Chitkara University, Punjab",
+    date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    startTime: "09:00",
+    endTime: "17:00",
+    checkInTime: "11:00",
+    lockDeadline: "12:00",
+    collectionTime: "13:00",
+    expectedRegistrations: 2,
+    confirmedAttendees: 2,
+    guaranteedMeals: 2,
+    flexibleCapacity: 0,
+    mealName: "Paneer Wrap",
+    mealType: "Veg",
+    mealPrice: 100,
+    reservationFee: 50,
+    restaurantId,
+    menuItems: [{ name: "Paneer Wrap", type: "Veg" }],
+  });
+  const event2 = create2.json?.data?.eventId;
+  ok("second event created", create2.status === 200 && Boolean(event2), create2.json?.message || event2);
+  const passBefore = await api("/api/state", { cookie: stu3Cookie });
+  ok("no gate pass before registration", !passBefore.json?.state?.meta?.passes?.[event2]);
+  const reg2 = await act(stu3Cookie, "register", { eventId: event2 });
+  ok("student registers for second event", reg2.status === 200 && reg2.json?.ok === true, reg2.json?.message);
+  const stu3State = await api("/api/state", { cookie: stu3Cookie });
+  const passToken = stu3State.json?.state?.meta?.passes?.[event2] || "";
+  ok("student gets a signed gate pass", passToken.split(".").length === 2, passToken.slice(0, 50));
+  const forged = await act(orgCookie, "checkIn", { eventId: event2, studentId: stu3._id, meal: null, method: "qr-scan", pass: "forged.signature" });
+  ok("organiser QR check-in rejects a forged pass", forged.status === 400 && /pass/i.test(forged.json?.message || ""), forged.json?.message);
+  const noPass = await act(orgCookie, "checkIn", { eventId: event2, studentId: stu3._id, meal: null, method: "qr-scan" });
+  ok("organiser QR check-in rejects a missing pass", noPass.status === 400, noPass.json?.message);
+  const qrCheckIn = await act(orgCookie, "checkIn", { eventId: event2, studentId: stu3._id, meal: null, method: "qr-scan", pass: passToken });
+  ok("organiser QR check-in accepts the signed pass", qrCheckIn.status === 200 && qrCheckIn.json?.ok === true, qrCheckIn.json?.message);
+  const meal2 = await act(stu3Cookie, "chooseMeal", { eventId: event2, meal: "collect" });
+  ok("student chooses lunch on second event", meal2.status === 200 && meal2.json?.ok === true, meal2.json?.message);
+  const lock2 = await act(orgCookie, "lock", { eventId: event2, quantity: 2 });
+  ok("second event locks quantity 2", lock2.status === 200 && lock2.json?.ok === true, lock2.json?.message);
+  const ack2 = await act(restCookieAfter, "ack", { eventId: event2, ack: "accepted" });
+  ok("kitchen accepts second event", ack2.status === 200 && ack2.json?.ok === true, ack2.json?.message);
+
+  const tokensVisible = await api("/api/state", { cookie: orgCookie });
+  const validForOrg = (tokensVisible.json?.state?.tickets || []).filter((t) => t.eventId === event2 && t.status === "valid");
+  ok("valid meal tokens are masked for the organiser", validForOrg.length === 1 && validForOrg[0].token === "FF-••••••", `token=${validForOrg[0]?.token}`);
+  const ownState = await api("/api/state", { cookie: stu3Cookie });
+  const ownToken = (ownState.json?.state?.tickets || []).find((t) => t.eventId === event2);
+  ok("student still sees their own real token", /^FF-[A-Z0-9]{8}$/.test(ownToken?.token || ""), `token=${ownToken?.token}`);
+
+  const intentAsKitchen = await api("/api/payment/online/intent", { cookie: restCookieAfter, method: "POST", body: { eventId: event2 } });
+  ok("only the organiser can open a payment session", intentAsKitchen.status === 400 && /organiser/i.test(intentAsKitchen.json?.message || ""), intentAsKitchen.json?.message);
+  const intentRes = await api("/api/payment/online/intent", { cookie: orgCookie, method: "POST", body: { eventId: event2 } });
+  const intentId = intentRes.json?.intent?.intentId;
+  ok("sandbox checkout session opens with the server bill", intentRes.status === 200 && /^pay_/.test(intentId || "") && intentRes.json?.intent?.amount === 250, `intent=${intentId} amount=${intentRes.json?.intent?.amount}`);
+  const confirmAsKitchen = await api("/api/payment/online/confirm", { cookie: restCookieAfter, method: "POST", body: { intentId } });
+  ok("only the organiser can confirm the online payment", confirmAsKitchen.status === 400 && /organiser/i.test(confirmAsKitchen.json?.message || ""), confirmAsKitchen.json?.message);
+  const confirmOnline = await api("/api/payment/online/confirm", { cookie: orgCookie, method: "POST", body: { intentId } });
+  ok("online payment confirms with the sandbox checkout", confirmOnline.status === 200 && confirmOnline.json?.ok === true, confirmOnline.json?.message);
+  const onlinePay = await db.collection("payments").findOne({ reference: intentId });
+  ok("online payment stored as confirmed with its reference", onlinePay?.status === "confirmed" && onlinePay?.method === "online" && onlinePay?.amount === 250, `amount=${onlinePay?.amount} status=${onlinePay?.status}`);
+  const replayOnline = await api("/api/payment/online/confirm", { cookie: orgCookie, method: "POST", body: { intentId } });
+  ok("online payment cannot be confirmed twice", replayOnline.status === 400, replayOnline.json?.message);
+  const payAgain2 = await act(orgCookie, "payOffline", { eventId: event2 });
+  ok("online settled bill blocks offline payment", payAgain2.status === 400 && /already paid/i.test(payAgain2.json?.message || ""), payAgain2.json?.message);
+
+  // old gateway route is gone, oversized bodies are blocked
+  const oldRoute = await api("/api/payment/razorpay/order", { cookie: orgCookie, method: "POST", body: { eventId } });
+  ok("old razorpay route is removed", oldRoute.status === 404, `status=${oldRoute.status}`);
+  const oversized = await api("/api/action", { cookie: orgCookie, method: "POST", body: { type: "createInvite", payload: { role: "organiser", pad: "x".repeat(70000) } } });
+  ok("oversized request body is rejected", oversized.status === 413, `status=${oversized.status}`);
 
   // --- 9. scoped snapshots + pages SSR ---
   const restState = await api("/api/state", { cookie: restCookieAfter });
-  ok("kitchen snapshot includes bill and claims", restState.json?.state?.orders?.length === 1 && restState.json?.state?.payments?.length === 1);
+  ok("kitchen snapshot includes own orders and payments only", restState.json?.state?.orders?.length === 1 && restState.json?.state?.payments?.length === 2, `orders=${restState.json?.state?.orders?.length} payments=${restState.json?.state?.payments?.length}`);
+  ok("kitchen sees only its own restaurant", restState.json?.state?.restaurants?.length === 1);
+  const restStudents = restState.json?.state?.students || [];
+  ok("kitchen sees only students from its events", restStudents.length === 4 && !restStudents.some((x) => x.id === stu4._id), `count=${restStudents.length}`);
   for (const [label, path, cookie] of [
     ["organiser", "/organiser", orgCookie],
     ["organiser events", "/organiser/events", orgCookie],
@@ -337,6 +459,10 @@ try {
   // --- 10. Swiggy routes wired (no token stored yet -> clean error) ---
   const swiggySearch = await api("/api/swiggy/search", { cookie: restCookieAfter, method: "POST", body: { query: "thali" } });
   ok("swiggy search requires a connected account", swiggySearch.status === 400 && /not connected/i.test(swiggySearch.json?.message || ""), swiggySearch.json?.message);
+  const swiggySearchStu = await api("/api/swiggy/search", { cookie: stuCookie, method: "POST", body: { query: "thali" } });
+  ok("student cannot call swiggy search", swiggySearchStu.status === 403, `status=${swiggySearchStu.status}`);
+  const swiggyConnectStu = await api("/api/swiggy/connect", { cookie: stuCookie });
+  ok("student cannot start swiggy connect", swiggyConnectStu.status === 307 && (swiggyConnectStu.headers.get("location") || "").includes("swiggy_error="), `loc=${(swiggyConnectStu.headers.get("location") || "").slice(0, 80)}`);
   const swiggyConnect = await api("/api/swiggy/connect", { cookie: restCookieAfter });
   const loc = swiggyConnect.headers.get("location") || "";
   ok("swiggy connect starts OAuth PKCE redirect", swiggyConnect.status === 307 && loc.startsWith("https://mcp.swiggy.com/auth/authorize"), `status=${swiggyConnect.status} loc=${loc.slice(0, 90)}`);

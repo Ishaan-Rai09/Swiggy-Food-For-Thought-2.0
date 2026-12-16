@@ -21,7 +21,8 @@ import { buildForecast } from "@/lib/engine";
 import { CAMPUSES } from "@/lib/seed";
 import { makeToken, uid } from "@/lib/utils";
 import { googleConfigured } from "./auth";
-import { razorpayConfigured, randomCode } from "./razorpay";
+import { authSecretConfigured, encryptSecret, randomCode } from "./crypto";
+import { passExpiryForEvent, signCheckInPass, verifyCheckInPass } from "./pass";
 import type { PaymentDoc, InviteDoc, UserDoc } from "./collections";
 import type { RealInvite, RealMeta, RealPayment, RealSnapshot } from "@/lib/real/types";
 import { isRole } from "@/lib/role";
@@ -92,12 +93,12 @@ function audience(role: Role, scope: string) {
   return `${role}:${scope}`;
 }
 
-function toStudent(user: UserDoc): Student {
+function toStudent(user: UserDoc, includeEmail = false): Student {
   return {
     id: user._id,
     name: user.name,
     rollNo: user.profile.rollNo || "—",
-    email: user.email,
+    email: includeEmail ? user.email : "",
     department: user.profile.department || "—",
     year: user.profile.year || "—",
     campus: user.profile.campus || CAMPUSES[0],
@@ -187,7 +188,7 @@ export async function eventDue(db: Db, event: EventDoc) {
 export async function paidTotal(db: Db, eventId: string) {
   const agg = await db
     .collection<PaymentDoc>("payments")
-    .aggregate<{ total: number }>([{ $match: { eventId } }, { $group: { _id: null, total: { $sum: "$amount" } } }])
+    .aggregate<{ total: number }>([{ $match: { eventId, status: { $ne: "pending" } } }, { $group: { _id: null, total: { $sum: "$amount" } } }])
     .toArray();
   return agg[0]?.total ?? 0;
 }
@@ -216,7 +217,8 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
   const events = await db.collection<EventDoc>("events").find(eventFilter).sort({ date: 1, createdAt: 1 }).toArray();
   const eventIds = events.map((e) => e._id);
 
-  const allRestaurants = await db.collection<RestaurantDoc>("restaurants").find({}).toArray();
+  const restaurantFilter = role === "restaurant" ? { _id: user.restaurantId ?? "__none__" } : {};
+  const allRestaurants = await db.collection<RestaurantDoc>("restaurants").find(restaurantFilter).toArray();
   const restaurants = allRestaurants.map((r) => ({
     id: r._id,
     name: r.name,
@@ -225,8 +227,8 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
     rating: r.rating,
     prepMinutes: r.prepMinutes,
     maxExtraCapacity: r.maxExtraCapacity,
-    phone: r.phone,
-    manager: r.manager,
+    phone: role === "student" ? "" : r.phone,
+    manager: role === "student" ? "" : r.manager,
     image: r.image,
     menu: r.menu ?? [],
     swiggyRestaurantId: r.swiggy?.restaurantId,
@@ -234,15 +236,26 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
 
   let students: Student[];
   if (role === "student") {
-    students = [toStudent(user)];
+    students = [toStudent(user, true)];
   } else {
-    const studentUsers = await db
-      .collection<UserDoc>("users")
-      .find({ roles: "student" })
-      .sort({ name: 1 })
-      .toArray();
-    students = studentUsers.map(toStudent);
-    if (!students.some((s) => s.id === user._id)) students.unshift(toStudent(user));
+    // Only people who touch this workspace: registered students for organisers,
+    // and checked-in or claiming students for the partner kitchen.
+    let participantIds: string[] = [];
+    if (role === "organiser") {
+      participantIds = [...new Set(events.flatMap((e) => e.registeredStudentIds))];
+    } else {
+      const [checkinRows, ticketRows, orderRows] = await Promise.all([
+        db.collection<CheckInDoc>("checkins").find({ eventId: { $in: eventIds } }).project<{ studentId: string }>({ studentId: 1 }).toArray(),
+        db.collection<TicketDoc>("tickets").find({ eventId: { $in: eventIds } }).project<{ studentId: string }>({ studentId: 1 }).toArray(),
+        db.collection<OrderDoc>("orders").find({ eventId: { $in: eventIds } }).project<{ studentId: string }>({ studentId: 1 }).toArray(),
+      ]);
+      participantIds = [...new Set([...checkinRows, ...ticketRows, ...orderRows].map((r) => r.studentId))];
+    }
+    participantIds = participantIds.filter((id) => id !== user._id).slice(0, 1000);
+    const studentUsers = participantIds.length
+      ? await db.collection<UserDoc>("users").find({ _id: { $in: participantIds } }).sort({ name: 1 }).toArray()
+      : [];
+    students = [toStudent(user, false), ...studentUsers.map((u) => toStudent(u, false))];
   }
 
   const checkins = await db
@@ -284,6 +297,20 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
 
   const swiggy = await getSwiggyConnection(db, user._id);
 
+  // Signed gate passes exist only for the student's own confirmed registrations.
+  const passes: Record<string, string> = {};
+  if (role === "student") {
+    for (const e of events) {
+      if (e.status === "confirmed" && e.registeredStudentIds.includes(user._id)) {
+        passes[e._id] = signCheckInPass(e._id, user._id, passExpiryForEvent(e.date));
+      }
+    }
+  }
+
+  const MASKED_TOKEN = "FF-••••••";
+  const stateTickets = role === "student" ? tickets : tickets.map((t) => (t.status === "valid" ? { ...t, token: MASKED_TOKEN } : t));
+  const stateOrders = role === "student" ? orders : orders.map((o) => (o.status === "valid" ? { ...o, token: MASKED_TOKEN } : o));
+
   const state: AppState = {
     role,
     campus,
@@ -294,9 +321,9 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
     comparables: [],
     events,
     checkIns: checkins,
-    tickets,
+    tickets: stateTickets,
     offers,
-    orders,
+    orders: stateOrders,
     activity: activityDocs,
     notifications: notificationDocs.map((n) => ({
       id: n.id,
@@ -321,8 +348,9 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
       restaurantId: user.restaurantId ?? null,
       campus,
     },
-    config: { mongo: true, google: googleConfigured(), razorpay: razorpayConfigured() },
+    config: { mongo: true, google: googleConfigured(), auth: authSecretConfigured(), online: true },
     serverTime: now(),
+    passes,
     swiggy: {
       connected: Boolean(swiggy),
       userName: swiggy?.userName,
@@ -337,8 +365,10 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
       eventId: p.eventId,
       amount: p.amount,
       method: p.method,
+      status: p.status ?? "confirmed",
       reference: p.reference,
       at: p.at,
+      confirmedAt: p.confirmedAt ?? null,
     })),
     invites: invites.map<RealInvite>((i) => ({
       id: i._id,
@@ -389,6 +419,7 @@ async function issueEventTicket(db: Db, eventId: string, studentId: string) {
 export interface OnboardingInput {
   role: string;
   inviteCode?: string;
+  setupCode?: string;
   profile?: Record<string, unknown>;
 }
 
@@ -411,34 +442,56 @@ export async function completeOnboarding(db: Db, user: UserDoc, input: Onboardin
     const alreadyHas = user.roles.includes(role);
     if (!alreadyHas) {
       let allowed = false;
-      if (role === "organiser") {
-        const organiserCount = await db.collection<UserDoc>("users").countDocuments({ roles: "organiser" });
-        allowed = organiserCount === 0;
+      const existingCount =
+        role === "organiser"
+          ? await db.collection<UserDoc>("users").countDocuments({ roles: "organiser" })
+          : await db.collection<RestaurantDoc>("restaurants").countDocuments({});
+
+      if (existingCount === 0) {
+        // First account of its kind: needs the server setup code, never open to the public.
+        const expected = (process.env.SETUP_CODE || "").trim();
+        if (!expected) {
+          throw new ActionError("First-account setup is locked. Ask the server admin to set SETUP_CODE.");
+        }
+        const given = str(input.setupCode, 80);
+        const { safeEqual } = await import("./crypto");
+        if (!given || !safeEqual(given, expected)) {
+          throw new ActionError("Setup code is not correct. Ask the admin for the first-account setup code.");
+        }
+        try {
+          await db.collection<{ _id: string; usedBy: string; at: string }>("setup_locks").insertOne({ _id: role, usedBy: user._id, at: now() });
+          allowed = true;
+        } catch {
+          throw new ActionError(
+            role === "organiser"
+              ? "An organiser account already exists. Ask an existing organiser for an invite code."
+              : "A partner kitchen already exists. Ask the organiser for an invite code.",
+          );
+        }
       } else {
-        const restaurantCount = await db.collection<RestaurantDoc>("restaurants").countDocuments({});
-        allowed = restaurantCount === 0;
-      }
-      const code = str(input.inviteCode, 40).toUpperCase();
-      if (!allowed && code) {
-        const invite = await db.collection<InviteDoc>("invites").findOne({
-          code,
-          role,
-          $or: [{ usedBy: { $exists: false } }, { usedBy: null }],
-        });
-        if (!invite) throw new ActionError("Invite code is not valid, already used, or for another role.");
-        if (new Date(invite.expiresAt).getTime() <= Date.now()) throw new ActionError("Invite code has expired.");
-        await db.collection<InviteDoc>("invites").updateOne(
-          { _id: invite._id, $or: [{ usedBy: { $exists: false } }, { usedBy: null }] },
-          { $set: { usedBy: user._id, usedAt: now() } },
-        );
-        allowed = true;
-      }
-      if (!allowed) {
-        throw new ActionError(
-          role === "organiser"
-            ? "An organiser invite code is needed. Ask an existing organiser for one."
-            : "A partner invite code is needed. Ask the organiser for one.",
-        );
+        const code = str(input.inviteCode, 40).toUpperCase();
+        if (code) {
+          const invite = await db.collection<InviteDoc>("invites").findOne({
+            code,
+            role,
+            $or: [{ usedBy: { $exists: false } }, { usedBy: null }],
+          });
+          if (!invite) throw new ActionError("Invite code is not valid, already used, or for another role.");
+          if (new Date(invite.expiresAt).getTime() <= Date.now()) throw new ActionError("Invite code has expired.");
+          const claimed = await db.collection<InviteDoc>("invites").updateOne(
+            { _id: invite._id, $or: [{ usedBy: { $exists: false } }, { usedBy: null }] },
+            { $set: { usedBy: user._id, usedAt: now() } },
+          );
+          if (claimed.modifiedCount !== 1) throw new ActionError("Invite code was already used.");
+          allowed = true;
+        }
+        if (!allowed) {
+          throw new ActionError(
+            role === "organiser"
+              ? "An organiser invite code is needed. Ask an existing organiser for one."
+              : "A partner invite code is needed. Ask the organiser for one.",
+          );
+        }
       }
     }
 
@@ -510,6 +563,9 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const event = await getEvent(db, str(p.eventId, 60));
       if (!event) throw new ActionError("Event not found.");
       if (event.status !== "confirmed") throw new ActionError("Registration is closed for this event.");
+      const studentCampus = user.profile.campus || CAMPUSES[0];
+      if (event.campus !== studentCampus) throw new ActionError("This event is for a different campus.");
+      if (event.date < new Date().toISOString().slice(0, 10)) throw new ActionError("This event has already passed.");
       await db.collection<EventDoc>("events").updateOne(
         { _id: event._id },
         { $addToSet: { registeredStudentIds: user._id, confirmedStudentIds: user._id } },
@@ -528,10 +584,19 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const event = await getEvent(db, eventId);
       if (!event) throw new ActionError("Event not found.");
       let studentId = user._id;
+      const method: CheckIn["method"] = str(p.method, 20) === "qr-scan" ? "qr-scan" : str(p.method, 20) === "student-app" ? "student-app" : "manual";
       if (role === "organiser") {
         if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
-        studentId = str(p.studentId, 60);
-        if (!studentId) throw new ActionError("Choose a student.");
+        if (method === "qr-scan") {
+          const verified = verifyCheckInPass(str(p.pass, 400));
+          if (!verified || verified.eventId !== event._id) {
+            throw new ActionError("Invalid or expired gate pass. Ask the student to refresh their pass and scan again.");
+          }
+          studentId = verified.studentId;
+        } else {
+          studentId = str(p.studentId, 60);
+          if (!studentId) throw new ActionError("Choose a student.");
+        }
       } else if (role !== "student") {
         throw new ActionError("Only the organiser desk or the student can check in.");
       } else if (studentId !== user._id) {
@@ -547,7 +612,6 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (!event.registeredStudentIds.includes(studentId)) {
         throw new ActionError("Register for this event before checking in.");
       }
-      const method: CheckIn["method"] = str(p.method, 20) === "qr-scan" ? "qr-scan" : str(p.method, 20) === "student-app" ? "student-app" : "manual";
       const mealRaw = p.meal;
       const meal: MealChoice = mealRaw === "collect" || mealRaw === "skip" ? mealRaw : null;
       const at = now();
@@ -631,6 +695,10 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (guaranteedMeals < 1) throw new ActionError("Guaranteed meals must be at least 1.");
       const mealPrice = Math.max(1, int(p.mealPrice, 1));
       const reservationFee = Math.max(0, int(p.reservationFee, 0));
+      if (expectedRegistrations > 100000) throw new ActionError("Expected registrations is too large.");
+      if (guaranteedMeals > 100000 || flexibleCapacity > 100000) throw new ActionError("Meal counts are too large.");
+      if (mealPrice > 100000) throw new ActionError("Meal price is too large.");
+      if (reservationFee > 1000000) throw new ActionError("Reservation fee is too large.");
       const category = str(p.category, 60) || "Hackathon";
       const startTime = hhmm(p.startTime, "09:00");
       const endTime = hhmm(p.endTime, "17:00");
@@ -907,6 +975,13 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (!offer) throw new ActionError("Offer not found.");
       if (offer.status !== "live") throw new ActionError("This offer is not live.");
       if (new Date(offer.expiresAt).getTime() <= Date.now()) throw new ActionError("This offer has expired.");
+      const offerEvent = await getEvent(db, offer.eventId);
+      if (!offerEvent) throw new ActionError("This event is no longer available.");
+      const studentCampus = user.profile.campus || CAMPUSES[0];
+      if (offerEvent.campus !== studentCampus) throw new ActionError("This surplus offer is for a different campus.");
+      if (!offerEvent.registeredStudentIds.includes(user._id)) {
+        throw new ActionError("Register for this event before claiming its surplus meals.");
+      }
       const existing = await db.collection<OrderDoc>("orders").findOne({ offerId, studentId: user._id });
       if (existing) throw new ActionError("You already claimed this meal.");
       const updated = await db.collection<OfferDoc>("offers").findOneAndUpdate(
@@ -952,7 +1027,7 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
         await db.collection<OfferDoc>("offers").updateOne({ _id: offerId }, { $inc: { slotsRemaining: 1 } });
         throw new ActionError("Could not claim this meal. Try again.");
       }
-      const event = await getEvent(db, offer.eventId);
+      const event = offerEvent;
       await logActivity(db, [
         audience("student", user._id),
         audience("organiser", event?.createdBy ?? "none"),
@@ -975,6 +1050,7 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (role !== "restaurant") throw new ActionError("Only the partner kitchen can redeem meal tokens.");
       const token = str(p.token, 40).toUpperCase();
       if (!token) throw new ActionError("Enter a token.");
+      if (!/^FF-[A-Z0-9]{5,12}$/.test(token)) throw new ActionError("Invalid token. No meal matches this code.");
       const ticket = await db.collection<TicketDoc>("tickets").findOne({ token });
       if (!ticket) throw new ActionError("Invalid token. No meal matches this code.");
       const event = await getEvent(db, ticket.eventId);
@@ -1014,35 +1090,79 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       if (!event) throw new ActionError("Event not found.");
       if (event.createdBy !== user._id) throw new ActionError("This event belongs to another organiser.");
       if (event.restaurantAck !== "accepted") throw new ActionError("Wait for the kitchen to accept the final order before paying.");
-      const due = await eventDue(db, event);
-      const paid = await paidTotal(db, event.id);
-      const amount = due - paid;
-      if (amount <= 0) throw new ActionError("This bill is already paid.");
+      return withPaymentLock(db, event._id, async () => {
+        const pending = await db.collection<PaymentDoc>("payments").findOne({ eventId: event._id, status: "pending" });
+        if (pending) {
+          throw new ActionError(
+            pending.method === "offline"
+              ? "An offline payment is already recorded and waiting for the kitchen to confirm."
+              : "A payment for this event is already being processed.",
+          );
+        }
+        const due = await eventDue(db, event);
+        const paid = await paidTotal(db, event.id);
+        const amount = due - paid;
+        if (amount <= 0) throw new ActionError("This bill is already paid.");
+        const at = now();
+        const ref = `OFFLINE-${randomCode(6)}`;
+        await db.collection<PaymentDoc>("payments").insertOne({
+          _id: uid("pay"),
+          eventId: event.id,
+          organiserId: user._id,
+          restaurantId: event.restaurantId,
+          amount,
+          method: "offline",
+          status: "pending",
+          reference: ref,
+          at,
+          recordedBy: user._id,
+          confirmedBy: null,
+          confirmedAt: null,
+        });
+        await logActivity(db, eventAudiences(event), {
+          role: "organiser",
+          kind: "event",
+          text: `Offline payment recorded — ₹${amount}`,
+          meta: `${event.name} · ${ref} · waiting for kitchen confirmation`,
+        });
+        await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
+          title: "Offline payment needs kitchen confirmation",
+          body: `₹${amount} was recorded as paid offline for ${event.name}. Reference ${ref}. The kitchen must confirm receipt.`,
+          tone: "info",
+        });
+        return { message: `Offline payment of ₹${amount} recorded. Waiting for the kitchen to confirm.` };
+      });
+    }
+
+    case "confirmOffline": {
+      if (role !== "restaurant") throw new ActionError("Only the partner kitchen can confirm offline payments.");
+      const paymentId = str(p.paymentId, 60);
+      const payment = await db.collection<PaymentDoc>("payments").findOne({ _id: paymentId });
+      if (!payment) throw new ActionError("Payment not found.");
+      if (payment.restaurantId !== user.restaurantId) throw new ActionError("This payment belongs to another kitchen.");
+      if (payment.method !== "offline") throw new ActionError("Only offline payments need kitchen confirmation.");
+      if ((payment.status ?? "confirmed") !== "pending") throw new ActionError("This payment is already confirmed.");
       const at = now();
-      const ref = `OFFLINE-${randomCode(6)}`;
-      await db.collection<PaymentDoc>("payments").insertOne({
-        _id: uid("pay"),
-        eventId: event.id,
-        organiserId: user._id,
-        restaurantId: event.restaurantId,
-        amount,
-        method: "offline",
-        reference: ref,
-        at,
-        recordedBy: user._id,
-      });
-      await logActivity(db, eventAudiences(event), {
-        role: "organiser",
-        kind: "event",
-        text: `Offline payment recorded — ₹${amount}`,
-        meta: `${event.name} · ${ref}`,
-      });
-      await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
-        title: "Offline payment recorded",
-        body: `₹${amount} marked as paid offline for ${event.name}. Reference ${ref}.`,
-        tone: "info",
-      });
-      return { message: `Offline payment of ₹${amount} recorded.` };
+      const confirmed = await db.collection<PaymentDoc>("payments").updateOne(
+        { _id: payment._id, status: "pending" },
+        { $set: { status: "confirmed", confirmedBy: user._id, confirmedAt: at } },
+      );
+      if (confirmed.modifiedCount !== 1) throw new ActionError("This payment is already confirmed.");
+      const event = await getEvent(db, payment.eventId);
+      if (event) {
+        await logActivity(db, eventAudiences(event), {
+          role: "restaurant",
+          kind: "event",
+          text: `Offline payment confirmed — ₹${payment.amount}`,
+          meta: `${event.name} · ${payment.reference}`,
+        });
+        await notify(db, [audience("organiser", event.createdBy)], {
+          title: "Kitchen confirmed your offline payment",
+          body: `₹${payment.amount} for ${event.name} is marked received. Reference ${payment.reference}.`,
+          tone: "success",
+        });
+      }
+      return { message: `Payment of ₹${payment.amount} confirmed as received.` };
     }
 
     case "createInvite": {
@@ -1076,87 +1196,135 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
 /*                              online payments                               */
 /* -------------------------------------------------------------------------- */
 
-export async function createRazorpayOrderForEvent(db: Db, user: UserDoc, eventId: string) {
-  if (user.activeRole !== "organiser") throw new ActionError("Only the organiser can pay for an event.");
-  if (!razorpayConfigured()) {
-    throw new ActionError("Online payments are not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env.local, or record an offline payment.");
+async function withPaymentLock<T>(db: Db, eventId: string, work: () => Promise<T>): Promise<T> {
+  const locks = db.collection<{ _id: string; at: string }>("payment_locks");
+  let locked = false;
+  for (let attempt = 0; attempt < 2 && !locked; attempt++) {
+    try {
+      await locks.insertOne({ _id: eventId, at: now() });
+      locked = true;
+    } catch {
+      const existing = await locks.findOne({ _id: eventId });
+      if (existing && Date.now() - new Date(existing.at).getTime() > 30_000) {
+        await locks.deleteOne({ _id: eventId });
+      } else {
+        throw new ActionError("A payment for this event is already being processed. Try again in a moment.");
+      }
+    }
   }
-  const event = await getEvent(db, eventId);
+  if (!locked) throw new ActionError("A payment for this event is already being processed. Try again in a moment.");
+  try {
+    return await work();
+  } finally {
+    await locks.deleteOne({ _id: eventId }).catch(() => undefined);
+  }
+}
+
+export interface OnlineIntentRecord {
+  _id: string;
+  eventId: string;
+  userId: string;
+  amount: number;
+  status: "pending" | "processing";
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** Opens a simulated online checkout session for an organiser's unpaid bill. */
+export async function createOnlinePaymentIntent(db: Db, user: UserDoc, eventId: string) {
+  if (user.activeRole !== "organiser") throw new ActionError("Only the organiser can pay for an event.");
+  const event = await getEvent(db, str(eventId, 60));
   if (!event || event.createdBy !== user._id) throw new ActionError("Event not found.");
   if (event.restaurantAck !== "accepted") throw new ActionError("Wait for the kitchen to accept the final order before paying.");
+  const pending = await db.collection<PaymentDoc>("payments").findOne({ eventId: event.id, status: "pending" });
+  if (pending) throw new ActionError("A payment for this event is already waiting to settle. Refresh the page.");
   const due = await eventDue(db, event);
   const paid = await paidTotal(db, event.id);
   const amount = due - paid;
   if (amount <= 0) throw new ActionError("This bill is already paid.");
-  const { createRazorpayOrder } = await import("./razorpay");
-  const order = await createRazorpayOrder({
-    amount,
-    receipt: event.id.slice(0, 30),
-    notes: { eventId: event.id, userId: user._id },
-  });
-  await db.collection<{
-    _id: string;
-    razorpayOrderId: string;
-    eventId: string;
-    userId: string;
-    amount: number;
-    createdAt: string;
-  }>("payment_orders").insertOne({
-    _id: uid("pord"),
-    razorpayOrderId: order.id,
+  const restaurant = await db.collection<RestaurantDoc>("restaurants").findOne({ _id: event.restaurantId });
+  const intentId = `pay_${randomCode(14)}`;
+  const createdAt = now();
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  await db.collection<OnlineIntentRecord>("payment_intents").insertOne({
+    _id: intentId,
     eventId: event.id,
     userId: user._id,
     amount,
-    createdAt: now(),
+    status: "pending",
+    createdAt,
+    expiresAt,
   });
-  return { orderId: order.id, amount, keyId: process.env.RAZORPAY_KEY_ID, eventId: event.id };
+  return {
+    intentId,
+    amount,
+    currency: "INR",
+    eventId: event.id,
+    eventName: event.name,
+    payee: restaurant?.name ?? "Partner kitchen",
+  };
 }
 
-export async function confirmOnlinePayment(
-  db: Db,
-  user: UserDoc,
-  payload: { razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string },
-) {
+/** Confirms a simulated online payment once, atomically, with the current bill checked. */
+export async function confirmOnlinePayment(db: Db, user: UserDoc, intentIdRaw: string) {
   if (user.activeRole !== "organiser") throw new ActionError("Only the organiser can confirm payment.");
-  const orderId = str(payload.razorpay_order_id, 80);
-  const paymentId = str(payload.razorpay_payment_id, 80);
-  const signature = str(payload.razorpay_signature, 200);
-  if (!orderId || !paymentId || !signature) throw new ActionError("Missing payment confirmation fields.");
-  const paymentOrder = await db.collection("payment_orders").findOne<{
-    razorpayOrderId: string;
-    eventId: string;
-    userId: string;
-    amount: number;
-  }>({ razorpayOrderId: orderId, userId: user._id });
-  if (!paymentOrder) throw new ActionError("Payment order not found.");
-  const { verifyRazorpaySignature } = await import("./razorpay");
-  if (!verifyRazorpaySignature(orderId, paymentId, signature)) throw new ActionError("Payment signature did not verify.");
-  const event = await getEvent(db, paymentOrder.eventId);
-  if (!event) throw new ActionError("Event not found.");
-  await db.collection<PaymentDoc>("payments").insertOne({
-    _id: uid("pay"),
-    eventId: event.id,
-    organiserId: user._id,
-    restaurantId: event.restaurantId,
-    amount: paymentOrder.amount,
-    method: "online",
-    reference: paymentId,
-    at: now(),
-    recordedBy: user._id,
-  });
-  await db.collection("payment_orders").deleteOne({ razorpayOrderId: orderId });
-  await logActivity(db, eventAudiences(event), {
-    role: "organiser",
-    kind: "event",
-    text: `Online payment received — ₹${paymentOrder.amount}`,
-    meta: `${event.name} · Razorpay ${paymentId}`,
-  });
-  await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
-    title: "Online payment received",
-    body: `₹${paymentOrder.amount} paid online for ${event.name}. Razorpay payment ${paymentId}.`,
-    tone: "success",
-  });
-  return { message: `Online payment of ₹${paymentOrder.amount} confirmed.` };
+  const intentId = str(intentIdRaw, 80);
+  if (!intentId) throw new ActionError("Missing payment session.");
+  const intents = db.collection<OnlineIntentRecord>("payment_intents");
+  const intent = await intents.findOne({ _id: intentId, userId: user._id });
+  if (!intent) throw new ActionError("Payment session not found. Start checkout again.");
+  if (intent.status !== "pending") throw new ActionError("This payment was already processed. Start checkout again.");
+  if (new Date(intent.expiresAt).getTime() < Date.now()) {
+    await intents.deleteOne({ _id: intentId });
+    throw new ActionError("Payment session expired. Start checkout again.");
+  }
+  const claimed = await intents.updateOne({ _id: intentId, status: "pending" }, { $set: { status: "processing" } });
+  if (claimed.modifiedCount !== 1) throw new ActionError("This payment is already being processed.");
+
+  try {
+    return await withPaymentLock(db, intent.eventId, async () => {
+      const event = await getEvent(db, intent.eventId);
+      if (!event || event.createdBy !== user._id) throw new ActionError("Event not found.");
+      const due = await eventDue(db, event);
+      const paid = await paidTotal(db, event.id);
+      const current = due - paid;
+      if (current <= 0) throw new ActionError("This bill is already paid.");
+      if (current !== intent.amount) {
+        throw new ActionError("The bill changed since checkout opened. Close it and start the payment again.");
+      }
+      const at = now();
+      await db.collection<PaymentDoc>("payments").insertOne({
+        _id: uid("pay"),
+        eventId: event.id,
+        organiserId: user._id,
+        restaurantId: event.restaurantId,
+        amount: intent.amount,
+        method: "online",
+        status: "confirmed",
+        reference: intentId,
+        at,
+        recordedBy: user._id,
+        confirmedBy: user._id,
+        confirmedAt: at,
+      });
+      await intents.deleteOne({ _id: intentId });
+      await logActivity(db, eventAudiences(event), {
+        role: "organiser",
+        kind: "event",
+        text: `Online payment received — ₹${intent.amount}`,
+        meta: `${event.name} · ${intentId}`,
+      });
+      await notify(db, [audience("restaurant", event.restaurantId), audience("organiser", user._id)], {
+        title: "Online payment received",
+        body: `₹${intent.amount} paid online for ${event.name}. Reference ${intentId}.`,
+        tone: "success",
+      });
+      return { message: `Online payment of ₹${intent.amount} confirmed. Reference ${intentId}.`, data: { reference: intentId } };
+    });
+  } catch (err) {
+    await intents.updateOne({ _id: intentId, status: "processing" }, { $set: { status: "pending" } }).catch(() => undefined);
+    throw err;
+  }
 }
 
 export async function getRestaurantForUser(db: Db, user: UserDoc) {
@@ -1175,8 +1343,8 @@ export async function storeSwiggyConnection(
     {
       $set: {
         userId,
-        accessToken: token.access_token,
-        refreshToken: token.refresh_token ?? "",
+        accessToken: encryptSecret(token.access_token),
+        refreshToken: encryptSecret(token.refresh_token ?? ""),
         expiresAt,
         connectedAt: now(),
         userName: token.user_id,

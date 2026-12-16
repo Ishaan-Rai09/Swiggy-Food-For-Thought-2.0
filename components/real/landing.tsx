@@ -774,8 +774,8 @@ export function Landing() {
               <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ivory/40">by Swiggy</span>
             </div>
             <p className="mt-4 max-w-[440px] text-[11.5px] leading-relaxed text-ivory/45">
-              Flexible meal booking for campus events. Built on MongoDB, Google sign-in, Razorpay and Swiggy MCP. Online and offline
-              payments sit between the organiser and the partner kitchen.
+              Flexible meal booking for campus events. Built on MongoDB, Google sign-in, a sandbox online checkout and Swiggy MCP.
+              Payments sit between the organiser and the partner kitchen.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-[12px] text-ivory/55">

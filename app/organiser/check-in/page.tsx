@@ -64,7 +64,7 @@ export default function OrganiserCheckInPage() {
     })
     .slice(0, 12);
 
-  async function doCheckIn(studentId: string, method: "qr-scan" | "manual", source: string) {
+  async function doCheckIn(studentId: string, method: "qr-scan" | "manual", source: string, pass?: string) {
     const student = state!.students.find((s) => s.id === studentId);
     const name = student?.name ?? "Student";
     if (!event.registeredStudentIds.includes(studentId)) {
@@ -76,7 +76,7 @@ export default function OrganiserCheckInPage() {
       setFeedback({ tone: "error", title: "Duplicate scan blocked", detail: `${name} already checked in at ${timeOfDay(existing.at)}.` });
       return;
     }
-    const result = await act("checkIn", { eventId: event.id, studentId, meal: null, method });
+    const result = await act("checkIn", { eventId: event.id, studentId, meal: null, method, ...(pass ? { pass } : {}) });
     if (!result.ok) {
       setFeedback({ tone: "error", title: "Check-in failed", detail: result.message });
       return;
@@ -87,15 +87,19 @@ export default function OrganiserCheckInPage() {
 
   function handleScan(raw: string) {
     const parsed = parseQr(raw);
-    if (!parsed || parsed.kind !== "checkin" || !parsed.studentId) {
+    if (!parsed || parsed.kind !== "checkin" || (!parsed.pass && !parsed.studentId)) {
       setFeedback({ tone: "error", title: "Unrecognised pass", detail: "Scan the student gate pass, not a meal token." });
+      return;
+    }
+    if (!parsed.pass) {
+      setFeedback({ tone: "error", title: "Outdated pass", detail: "Ask the student to refresh their app and show the new pass." });
       return;
     }
     if (parsed.eventId && parsed.eventId !== event.id) {
       setFeedback({ tone: "error", title: "Wrong event", detail: "This pass belongs to a different event." });
       return;
     }
-    void doCheckIn(parsed.studentId, "qr-scan", "QR scan");
+    void doCheckIn(parsed.studentId ?? "", "qr-scan", "QR scan", parsed.pass);
   }
 
   async function recordChoice(choice: "collect" | "skip") {

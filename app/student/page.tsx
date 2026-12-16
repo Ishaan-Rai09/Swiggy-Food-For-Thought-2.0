@@ -118,7 +118,7 @@ export default function StudentHome() {
                   {!expired && registered && !checkin && event.status === "confirmed" && (
                     <>
                       <div className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-sand/40 px-4 py-4 sm:flex-row sm:items-center">
-                        <QrPlate value={checkInPayload(event.id, userId)} size={104} />
+                        <QrPlate value={state.meta.passes?.[event.id] ?? checkInPayload(event.id, userId)} size={104} />
                         <div className="min-w-0 flex-1">
                           <p className="text-[12.5px] font-semibold text-ink">Show this gate pass at the desk</p>
                           <p className="mt-1 text-[11.5px] leading-relaxed text-muted">
