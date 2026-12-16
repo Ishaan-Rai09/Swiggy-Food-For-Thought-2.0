@@ -18,11 +18,11 @@ export async function POST(request: Request) {
       return NextResponse.json(tooManyRequests(), { status: 429 });
     }
     const body = await readJson<{ addressId?: string }>(request);
-    const addressId = (typeof body.addressId === "string" ? body.addressId : "").trim().slice(0, 120);
-    if (!addressId) return NextResponse.json({ ok: false, message: "Choose a Swiggy delivery address first." }, { status: 400 });
     const db = await getDb();
     const conn = await db.collection("swiggy_connections").findOne({ userId: user._id });
     if (!conn) return NextResponse.json({ ok: false, message: "Swiggy account is not connected." }, { status: 400 });
+    const addressId = (typeof body.addressId === "string" ? body.addressId : "").trim().slice(0, 120);
+    if (!addressId) return NextResponse.json({ ok: false, message: "Choose a Swiggy delivery address first." }, { status: 400 });
     const payload = await callSwiggyTool(db, user._id, "get_payment_options", { addressId });
     const data = unwrapSwiggyData(payload);
     const rawMethods = Array.isArray(data.allMethods) ? data.allMethods : [];

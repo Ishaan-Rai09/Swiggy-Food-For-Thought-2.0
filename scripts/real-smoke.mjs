@@ -668,7 +668,7 @@ try {
     ["organiser", orgCookie, ["/organiser", "/organiser/events", `/organiser/events/${eventId}`, "/organiser/analytics", "/organiser/check-in", "/organiser/bookings", "/organiser/kitchen", "/organiser/capacity", "/organiser/pickups", "/organiser/earnings", "/organiser/swiggy", "/organiser/settings"]],
     ["student", stuCookie, ["/student", "/student/offers", "/student/orders", `/student/ticket/${ticket1?.id}`]],
   ];
-  for (const [, cookie, paths] of roles) {
+  for (const [role, cookie, paths] of roles) {
     await ctx.addCookies([{ name: "ff_session", value: cookie.slice("ff_session=".length), domain: "localhost", path: "/" }]);
     for (const path of paths) {
       await bpage.goto(BASE + path, { waitUntil: "networkidle" });
