@@ -8,7 +8,7 @@ import { AckBadge, BookingBadge, DataRow, EventStatusBadge, PageHeader } from "@
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { paidTotal, realFinance, studentPurchases } from "@/lib/real/finance";
-import { clock, dateLabel, money } from "@/lib/utils";
+import { clock, dateLabel, dateTimeLabel, money, plural } from "@/lib/utils";
 import type { FestEvent } from "@/lib/types";
 
 function BookingRequestCard({ event }: { event: FestEvent }) {
@@ -45,9 +45,9 @@ function BookingRequestCard({ event }: { event: FestEvent }) {
       </div>
       <div className="space-y-2.5 px-5 py-4">
         {event.description && <p className="text-[11.5px] leading-relaxed text-ink-600">{event.description}</p>}
-        <DataRow label="Requested guaranteed + flexible" value={`${requestedG} + ${requestedF} meals`} />
+        <DataRow label="Requested guaranteed + flexible" value={`${requestedG} guaranteed + ${requestedF} flexible`} />
         <DataRow label="Meal price" value={`${money(event.mealPrice)} · fee ${money(event.reservationFee)}`} />
-        <DataRow label="Preparation cutoff" value={event.prepDeadline ? new Date(event.prepDeadline).toLocaleString("en-IN") : "—"} />
+        <DataRow label="Preparation cutoff" value={event.prepDeadline ? dateTimeLabel(event.prepDeadline) : "—"} />
         <DataRow label="Menu" value={event.menuItems.length ? event.menuItems.map((m) => `${m.name}${m.price ? ` (${money(m.price)})` : ""}`).join(", ") : event.mealName} />
         <div className="grid grid-cols-2 gap-3 pt-1">
           <Field label="Approved guaranteed" hint={`max ${requestedG}`}>
@@ -121,6 +121,10 @@ export default function OrganiserBookingsPage() {
             const purchases = studentPurchases(event.id, state.orders);
             const isLocked = event.status === "locked" || event.status === "completed";
             const bookingStatus = event.bookingStatus ?? "accepted";
+            const approvedG = event.approvedGuaranteed ?? event.guaranteedMeals;
+            const approvedF = event.approvedFlexible ?? event.flexibleCapacity;
+            const projectedOrder = Math.min(Math.max(approvedG, stats.lunch), approvedG + approvedF);
+            const projectedUnused = Math.max(0, approvedG + approvedF - projectedOrder);
             return (
               <Card key={event.id} className="overflow-hidden">
                 <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-5 py-4">
@@ -133,27 +137,27 @@ export default function OrganiserBookingsPage() {
                     <h2 className="mt-2 font-grotesk text-[16px] font-semibold leading-tight text-ink">{event.name}</h2>
                     <p className="mt-1 text-[11.5px] text-muted">{dateLabel(event.date)} · {event.mealName} · pickup {clock(event.collectionTime)}</p>
                   </div>
-                  <span className="num text-[12px] font-medium text-ink">{event.approvedGuaranteed ?? event.guaranteedMeals} + {event.approvedFlexible ?? event.flexibleCapacity}</span>
+                  <span className="num text-[12px] font-medium text-ink">{approvedG} + {approvedF}</span>
                 </div>
 
                 <div className="space-y-2.5 px-5 py-4">
-                  <DataRow label="Approved guaranteed + flexible" value={`${event.approvedGuaranteed ?? event.guaranteedMeals} + ${event.approvedFlexible ?? event.flexibleCapacity} meals`} />
+                  <DataRow label="Approved guaranteed + flexible" value={`${approvedG} guaranteed + ${approvedF} flexible`} />
                   <DataRow label="Requested originally" value={`${event.requestedGuaranteed ?? event.guaranteedMeals} + ${event.requestedFlexible ?? event.flexibleCapacity}`} />
                   <DataRow label="Menu" value={event.menuItems.length ? event.menuItems.map((m) => m.name).join(", ") : event.mealName} />
                   {bookingStatus === "rejected" ? (
                     <p className="rounded-[14px] border border-danger/30 bg-danger-tint/40 px-3 py-2 text-[11.5px] text-ink-600">This booking was rejected. No preparation is needed.</p>
                   ) : isLocked ? (
                     <>
-                      <DataRow label="Final event meals locked" value={`${event.finalQuantity ?? event.guaranteedMeals} meals`} />
+                      <DataRow label="Final event meals locked" value={plural(event.finalQuantity ?? event.guaranteedMeals, "meal")} />
                       <DataRow label="Eligible meal requests at lock" value={`${stats.lunch} students requested a meal`} />
-                      {(event.shortfall ?? 0) > 0 && <DataRow label="Shortfall beyond approved capacity" value={`${event.shortfall} meals`} />}
+                      {(event.shortfall ?? 0) > 0 && <DataRow label="Shortfall beyond approved capacity" value={plural(event.shortfall ?? 0, "meal")} />}
                       <DataRow label="Student purchases (separate)" value={`${purchases.count} paid · ${money(purchases.revenue)}`} />
                       <DataRow label="Organiser invoice" value={money(finance.finalBill)} />
                       <DataRow label="Paid on this bill" value={`${money(paid)}${paid >= finance.finalBill && finance.finalBill > 0 ? " · settled" : finance.finalBill > 0 ? ` · ${money(finance.finalBill - paid)} due` : ""}`} />
                     </>
                   ) : (
                     <p className="rounded-[14px] border border-line bg-sand/50 px-3 py-2 text-[11.5px] leading-relaxed text-ink-600">
-                      You have not locked the final count yet. At current demand ({stats.lunch} meal requests) the final event order would be {Math.min(Math.max(event.approvedGuaranteed ?? event.guaranteedMeals, stats.lunch), event.approvedGuaranteed ?? event.guaranteedMeals) + (event.approvedFlexible ?? event.flexibleCapacity)} meals, leaving {Math.max(0, (event.approvedGuaranteed ?? event.guaranteedMeals) + (event.approvedFlexible ?? event.flexibleCapacity) - Math.min(Math.max(event.approvedGuaranteed ?? event.guaranteedMeals, stats.lunch), (event.approvedGuaranteed ?? event.guaranteedMeals) + (event.approvedFlexible ?? event.flexibleCapacity)))} unused slots.
+                      You have not locked the final count yet. At current demand ({plural(stats.lunch, "meal request")}) the final event order would be {plural(projectedOrder, "meal")}, leaving {plural(projectedUnused, "unused slot")}.
                     </p>
                   )}
                 </div>

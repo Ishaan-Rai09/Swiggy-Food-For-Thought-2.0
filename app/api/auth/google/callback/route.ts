@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { ObjectId } from "mongodb";
 import { appUrl, setSessionCookie } from "@/lib/server/auth";
+import { safeEqual } from "@/lib/server/crypto";
 import { getDb } from "@/lib/server/db";
 import type { UserDoc } from "@/lib/server/collections";
 import { roleHome } from "@/lib/role";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   if (error || !code) {
     return NextResponse.redirect(new URL("/login?error=google_cancelled", base));
   }
-  if (!savedState || savedState !== state) {
+  if (!savedState || !state || !safeEqual(savedState, state)) {
     return NextResponse.redirect(new URL("/login?error=state_mismatch", base));
   }
 

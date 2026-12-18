@@ -13,11 +13,8 @@ export async function GET(request: Request) {
   if (!rateLimit(`auth-start:${clientKey(request)}`, 30, 60_000)) {
     return NextResponse.json({ ok: false, message: "Too many sign-in attempts. Wait a minute and try again." }, { status: 429 });
   }
-  if (!authSecretConfigured()) {
-    return NextResponse.redirect(new URL("/login?error=server_secret", base));
-  }
-  if (!googleConfigured()) {
-    return NextResponse.redirect(new URL("/login?error=google_not_configured", base));
+  if (!authSecretConfigured() || !googleConfigured()) {
+    return NextResponse.redirect(new URL("/login?error=unavailable", base));
   }
   const state = randomBytes(24).toString("base64url");
   const store = await cookies();

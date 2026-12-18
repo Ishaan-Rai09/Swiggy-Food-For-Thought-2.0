@@ -1,6 +1,6 @@
 "use client";
 
-import { BrainCircuit, Info, ShieldCheck } from "lucide-react";
+import { Calculator, Info, ShieldCheck } from "lucide-react";
 import type { Forecast } from "@/lib/types";
 import { Badge, Card, CardHeader } from "./ui";
 import { cn } from "@/lib/utils";
@@ -23,13 +23,13 @@ export function ForecastPanel({
   return (
     <Card className={className}>
       <CardHeader
-        eyebrow="Demand prediction"
-        title="Meal demand forecast"
-        description="An explainable estimate from your inputs and comparable campus events."
+        eyebrow="Demand estimate"
+        title="Meal demand estimate"
+        description="A simple estimate from your inputs and comparable campus events."
         action={
           <div className="flex items-center gap-2">
             <Badge tone={forecast.method === "historical" ? "ink" : "warn"}>
-              {forecast.method === "historical" ? "Historical model" : "Baseline estimate"}
+              {forecast.method === "historical" ? "Campus history" : "Input-based"}
             </Badge>
           </div>
         }
@@ -81,7 +81,7 @@ export function ForecastPanel({
 
           <div className="mt-4">
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
-              <span className="text-muted">Model confidence</span>
+              <span className="text-muted">Estimate confidence</span>
               <span className="num font-medium text-ink">
                 {confidenceLabel} · {confidencePct}%
               </span>
@@ -98,13 +98,13 @@ export function ForecastPanel({
 
         <div className="rounded-[16px] border border-orange/25 bg-orange-tint/60 p-4">
           <div className="flex items-center gap-1.5 text-orange-dark">
-            <BrainCircuit className="size-4" />
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em]">Why this recommendation?</p>
+            <Calculator className="size-4" />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em]">How this is calculated</p>
           </div>
           <p className="mt-2 text-[12.5px] leading-relaxed text-ink/85">{forecast.explanation}</p>
           <div className="mt-3 flex items-start gap-1.5 border-t border-orange/20 pt-2.5 text-[10.5px] leading-relaxed text-ink-600/80">
             <ShieldCheck className="mt-0.5 size-3 shrink-0" />
-            <span>Organiser approval is required. The model never books meals on its own.</span>
+            <span>You decide the guaranteed and flexible quantities. Nothing is booked automatically.</span>
           </div>
         </div>
       </div>
@@ -129,8 +129,7 @@ export function ForecastPanel({
       <div className="flex items-start gap-1.5 border-t border-line bg-sand/60 px-5 py-2.5 text-[10.5px] leading-relaxed text-muted">
         <Info className="mt-0.5 size-3 shrink-0" />
         <span>
-          Deterministic heuristic for this prototype. It uses seeded comparable events, not live Swiggy
-          data, and is not a trained machine-learning model.
+          A simple estimate based on your inputs, not live Swiggy data and not a trained AI model.
         </span>
       </div>
     </Card>

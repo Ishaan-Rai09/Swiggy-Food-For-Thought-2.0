@@ -65,7 +65,7 @@ export default function OrganiserPickupsPage() {
         <Card>
           <CardHeader eyebrow="Scan" title="Scan a meal token" description="Camera uses the browser. Manual entry works everywhere." />
           <div className="px-5 py-4">
-            <QrScanner onDetected={handleScan} manualPlaceholder="FF-XXXXXXXX or flexifest://meal?token=..." manualAction="Redeem" hint="Every redemption is checked on the server against your event ownership and token status." />
+            <QrScanner onDetected={handleScan} manualPlaceholder="FF-XXXXXXXX or token link" manualAction="Redeem" hint="Each redemption is checked against your events and the current token status." />
           </div>
         </Card>
 
@@ -126,7 +126,7 @@ export default function OrganiserPickupsPage() {
           </Card>
 
           <p className="flex items-center gap-1.5 text-[11px] text-muted">
-            <Badge tone="neutral">Atomic</Badge> Duplicate scans are blocked by the database, even from two phones at the same time.
+            <Badge tone="neutral">One-time</Badge> Duplicate scans are blocked automatically, even from two phones at the same time.
           </p>
         </div>
       </div>

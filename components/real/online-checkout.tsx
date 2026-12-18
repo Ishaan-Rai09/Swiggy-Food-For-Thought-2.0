@@ -179,7 +179,7 @@ export function OnlineCheckout({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-[26px] border border-line bg-paper shadow-pop sm:max-w-[440px] sm:rounded-[26px]"
+            className="relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[26px] border border-line bg-paper pwa-safe-bottom shadow-pop sm:max-w-[440px] sm:rounded-[26px]"
           >
             {/* checkout header */}
             <div className="relative shrink-0 overflow-hidden bg-ink px-5 pb-5 pt-5 text-ivory">
@@ -195,7 +195,7 @@ export function OnlineCheckout({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="rounded-full border border-orange/40 bg-orange/15 px-2 py-[3px] font-mono text-[8.5px] uppercase tracking-[0.1em] text-orange">
-                    Sandbox
+                    Test mode
                   </span>
                   {step !== "processing" && step !== "success" && (
                     <button
@@ -226,7 +226,7 @@ export function OnlineCheckout({
                 <div className="flex h-[260px] flex-col items-center justify-center gap-3 text-center">
                   <Loader2 className="size-6 animate-spin text-orange" />
                   <p className="text-[12.5px] font-semibold text-ink">Opening secure checkout…</p>
-                  <p className="text-[11px] text-muted">Fetching your current bill from the server.</p>
+                  <p className="text-[11px] text-muted">Fetching your current bill…</p>
                 </div>
               )}
 
@@ -303,7 +303,7 @@ export function OnlineCheckout({
                             inputMode="numeric"
                             autoComplete="cc-number"
                             placeholder="4242 4242 4242 4242"
-                            className="num h-11 w-full rounded-xl border border-line-strong bg-paper pl-10 pr-3 text-[13.5px] tracking-wide text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12"
+                            className="num h-11 w-full rounded-xl border border-line-strong bg-paper pl-10 pr-3 text-[16px] tracking-wide text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 sm:text-[13.5px]"
                           />
                         </div>
                       </div>
@@ -314,7 +314,7 @@ export function OnlineCheckout({
                           onChange={(e) => setCard({ ...card, name: e.target.value.slice(0, 60) })}
                           autoComplete="cc-name"
                           placeholder="Aarav Sharma"
-                          className="h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[13.5px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12"
+                          className="h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[16px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 sm:text-[13.5px]"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
@@ -329,7 +329,7 @@ export function OnlineCheckout({
                             inputMode="numeric"
                             autoComplete="cc-exp"
                             placeholder="MM/YY"
-                            className="num h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[13.5px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12"
+                            className="num h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[16px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 sm:text-[13.5px]"
                           />
                         </div>
                         <div>
@@ -341,7 +341,7 @@ export function OnlineCheckout({
                             inputMode="numeric"
                             autoComplete="cc-csc"
                             placeholder="•••"
-                            className="num h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[13.5px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12"
+                            className="num h-11 w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[16px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 sm:text-[13.5px]"
                           />
                         </div>
                       </div>
@@ -357,7 +357,7 @@ export function OnlineCheckout({
                             onChange={(e) => setUpi(e.target.value.slice(0, 80))}
                             placeholder="yourname@okbank"
                             autoComplete="off"
-                            className="h-11 w-full rounded-xl border border-line-strong bg-paper pl-10 pr-3.5 text-[13.5px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12"
+                            className="h-11 w-full rounded-xl border border-line-strong bg-paper pl-10 pr-3.5 text-[16px] text-ink placeholder:text-muted/50 focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 sm:text-[13.5px]"
                           />
                         </div>
                       </div>
@@ -387,7 +387,7 @@ export function OnlineCheckout({
                   <div className="mt-3 flex items-start justify-between gap-3 border-t border-line pt-3">
                     <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-muted">
                       <ShieldCheck className="mt-0.5 size-3 shrink-0 text-positive" />
-                      This is a sandbox checkout. No real money moves and no card details are saved or sent.
+                      This is a test checkout. No real money moves and no card details are saved or sent.
                     </p>
                     <button
                       onClick={onClose}
@@ -447,7 +447,7 @@ export function OnlineCheckout({
                     Done
                   </Button>
                   <p className="flex items-center gap-1.5 text-[10px] text-muted">
-                    <Building2 className="size-3" /> Sandbox receipt · no real bank transfer
+                    <Building2 className="size-3" /> Test receipt · no real bank transfer
                   </p>
                 </div>
               )}

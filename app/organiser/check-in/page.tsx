@@ -180,7 +180,7 @@ export default function OrganiserCheckInPage() {
         <Card>
           <CardHeader eyebrow="Scan" title="Scan a student gate pass" description="Students show the gate pass QR from their home screen. Camera uses the browser; manual entry works everywhere." />
           <div className="px-5 py-4">
-            <QrScanner onDetected={handleScan} manualPlaceholder="Paste a gate pass or flexifest://checkin link" manualAction="Check in" />
+            <QrScanner onDetected={handleScan} manualPlaceholder="Paste the gate pass code or link" manualAction="Check in" />
           </div>
         </Card>
 
@@ -220,7 +220,7 @@ export default function OrganiserCheckInPage() {
       </div>
 
       <Card>
-        <CardHeader title={`${checkIns.length} checked in`} description="Live from the shared database. Student app check-ins appear here within a few seconds." />
+        <CardHeader title={`${checkIns.length} checked in`} description="Live check-in list. Student app check-ins appear here within a few seconds." />
         {checkIns.length === 0 ? (
           <p className="px-5 py-8 text-center text-[12px] text-muted">No check-ins yet.</p>
         ) : (

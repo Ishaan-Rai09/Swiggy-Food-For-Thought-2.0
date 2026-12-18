@@ -32,7 +32,7 @@ const buttonVariants: Record<ButtonVariant, string> = {
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-3.5 text-[12.5px] gap-1.5",
+  sm: "h-9 px-3.5 text-[12.5px] gap-1.5 sm:h-8",
   md: "h-10 px-5 text-[13.5px] gap-2",
   lg: "h-12 px-6 text-sm gap-2",
 };
@@ -151,7 +151,7 @@ export function Badge({
 /* --------------------------------- control --------------------------------- */
 
 const controlBase =
-  "w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[13.5px] text-ink placeholder:text-muted/70 transition-all focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 disabled:bg-sand disabled:text-muted";
+  "w-full rounded-xl border border-line-strong bg-paper px-3.5 text-[16px] text-ink placeholder:text-muted/70 transition-all focus:border-orange focus:outline-none focus:ring-4 focus:ring-orange/12 disabled:bg-sand disabled:text-muted sm:text-[13.5px]";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(controlBase, "h-11", className)} />;
@@ -355,7 +355,7 @@ export function Dialog({
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-              "relative max-h-[92vh] w-full overflow-y-auto rounded-t-[24px] border border-line bg-paper shadow-pop sm:rounded-[24px]",
+              "relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[24px] border border-line bg-paper pwa-safe-bottom shadow-pop sm:rounded-[24px]",
               size === "sm" && "sm:max-w-md",
               size === "md" && "sm:max-w-lg",
               size === "lg" && "sm:max-w-3xl",

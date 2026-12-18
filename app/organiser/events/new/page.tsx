@@ -26,8 +26,8 @@ export default function NewEventPage() {
   const restaurants = state?.restaurants ?? [];
   const defaultDate = addDaysISO(7);
   const [form, setForm] = useState({
-    name: "Chitkara Tech Hackathon 2026",
-    description: "Annual campus hackathon with lunch for participating students.",
+    name: "",
+    description: "",
     category: CATEGORIES[0],
     campus: state?.campus || CAMPUSES[0],
     date: defaultDate,
@@ -140,7 +140,7 @@ export default function NewEventPage() {
           <CardHeader title="Event details" description="Students at this campus see the event after you accept the booking in Event bookings." />
           <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Event name">
-              <Input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={120} />
+              <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. TechFest 2026" required maxLength={120} />
             </Field>
             <Field label="Category">
               <Select value={form.category} onChange={(e) => set("category", e.target.value)}>
@@ -182,7 +182,7 @@ export default function NewEventPage() {
             </Field>
             <div className="sm:col-span-2 lg:col-span-1">
               <Field label="Event description">
-                <Textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={2} maxLength={240} />
+                <Textarea value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Short note for students (optional)" rows={2} maxLength={240} />
               </Field>
             </div>
           </div>
@@ -207,7 +207,7 @@ export default function NewEventPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Meal plan, budget and kitchen" description="Import a real Swiggy restaurant menu (including item prices) from the Swiggy Link page, then pick it here." />
+          <CardHeader title="Meal plan, budget and kitchen" description="Import a restaurant menu with item prices from the Swiggy Link page, then pick it here." />
           <div className="grid grid-cols-1 gap-3.5 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Kitchen (from Swiggy)">
               <Select value={form.restaurantId} onChange={(e) => { set("restaurantId", e.target.value); setSelectedMenu([]); }} required>
@@ -260,14 +260,14 @@ export default function NewEventPage() {
                 </div>
               ) : (
                 <p className="text-[11.5px] leading-relaxed text-muted">
-                  This kitchen has not imported a Swiggy menu yet. The event will use “{form.mealName}” as its single menu item. Connect Swiggy in Swiggy Link and import a real restaurant menu.
+                  This kitchen has not imported a Swiggy menu yet. The event will use “{form.mealName}” as its single dish. Connect Swiggy in Swiggy Link and import a menu.
                 </p>
               )}
             </div>
           </div>
           <div className="border-t border-line bg-sand/40 px-5 py-3 text-[11.5px] text-muted">
             Maximum exposure: <span className="num font-medium text-ink">{money(maxExposure)}</span>
-            {" · "}Only the server-calculated final event meals and the reservation fee end up on your invoice. Unused flexible capacity can be released to students at a discount; students pay for those separately.
+            {" · "}Only the final event meals and the reservation fee end up on your invoice. Unused flexible capacity can be released to students at a discount; students pay for those separately.
           </div>
         </Card>
 

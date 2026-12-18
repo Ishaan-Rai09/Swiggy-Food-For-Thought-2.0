@@ -5,7 +5,7 @@ import { ArrowRight, CalendarDays, Plus, ScanLine, TrendingDown, UtensilsCrossed
 import { Badge, Card, CardHeader, EmptyState } from "@/components/real/ui";
 import { EventStatusBadge, MetricCard, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
-import { dateLabel, money, todayISO } from "@/lib/utils";
+import { dateLabel, money, plural, todayISO } from "@/lib/utils";
 import { eventStats } from "@/lib/engine";
 import { paidTotal, realFinance, studentPurchases } from "@/lib/real/finance";
 
@@ -68,7 +68,7 @@ export default function OrganiserHome() {
       <Card>
         <CardHeader
           title="Your events"
-          description="Every event below is stored in MongoDB. Open one to accept its booking, lock its count, check payments or see student purchases."
+          description="Every event below stays in your workspace. Open one to accept its booking, lock its count, check payments or see student purchases."
           action={
             <Link href="/organiser/events" className="inline-flex items-center gap-1 text-[11.5px] font-medium text-orange hover:text-orange-dark">
               All events <ArrowRight className="size-3.5" />
@@ -107,11 +107,11 @@ export default function OrganiserHome() {
                       <EventStatusBadge status={event.status} />
                     </div>
                     <p className="mt-1 text-[11.5px] text-muted">
-                      {dateLabel(event.date)} · {restaurant?.name ?? "Kitchen"} · {stats.registered} registered · {stats.lunch} lunch requests
+                      {dateLabel(event.date)} · {restaurant?.name ?? "Kitchen"} · {stats.registered} registered · {plural(stats.lunch, "lunch request")}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="num text-[12px] text-ink-600">{event.finalQuantity ?? event.guaranteedMeals} meals</span>
+                    <span className="num text-[12px] text-ink-600">{plural(event.finalQuantity ?? event.guaranteedMeals, "meal")}</span>
                     <ArrowRight className="size-4 text-muted" />
                   </div>
                 </Link>

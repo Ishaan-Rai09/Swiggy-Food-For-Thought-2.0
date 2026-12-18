@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Info } from "lucide-react";
 import type { Finance } from "@/lib/engine";
 import { scenarioTable } from "@/lib/engine";
 import type { FestEvent } from "@/lib/types";
-import { cn, money } from "@/lib/utils";
+import { cn, money, plural } from "@/lib/utils";
 import { Card, CardHeader } from "./ui";
 
 export function FinancePanel({
@@ -26,21 +26,21 @@ export function FinancePanel({
       <CardHeader
         eyebrow="Financials"
         title="Fixed booking vs FlexiFest"
-        description={`Modelled at ${money(event.mealPrice)} per meal for ${event.guaranteedMeals} guaranteed + ${event.flexibleCapacity} flexible slots.`}
+        description={`Modelled at ${money(event.mealPrice)} per meal for ${event.guaranteedMeals} guaranteed + ${event.flexibleCapacity} flexible.`}
       />
       <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
         <div className="rounded-[16px] border border-line bg-sand/50 p-3.5">
           <p className="label-xs">Traditional fixed booking</p>
           <p className="num mt-2 text-[24px] font-medium leading-none text-ink">{money(finance.traditionalTotal)}</p>
           <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
-            All {event.guaranteedMeals + event.flexibleCapacity} meals committed upfront. No refund if students drop off.
+            All {plural(event.guaranteedMeals + event.flexibleCapacity, "meal")} committed upfront. No refund if students drop off.
           </p>
         </div>
         <div className="relative rounded-[16px] border border-orange/30 bg-orange-tint/50 p-3.5">
           <p className="label-xs text-orange-dark/80">FlexiFest at current demand</p>
           <p className="num mt-2 text-[24px] font-medium leading-none text-ink">{money(finance.finalBill)}</p>
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink-600">
-            {money(finance.mealsBilled * event.mealPrice)} for {finance.mealsBilled} billed meals
+            {money(finance.mealsBilled * event.mealPrice)} for {plural(finance.mealsBilled, "billed meal")}
             {finance.additionalNeeded > 0 ? ` (${finance.additionalNeeded} above guarantee)` : " (at guarantee)"} +{" "}
             {money(event.reservationFee)} reservation fee.
           </p>
@@ -66,7 +66,7 @@ export function FinancePanel({
 
       <div className="grid grid-cols-2 gap-3 px-5 py-3.5 sm:grid-cols-4">
         {[
-          { label: "Guaranteed", value: `${event.guaranteedMeals} meals` },
+          { label: "Guaranteed", value: plural(event.guaranteedMeals, "meal") },
           { label: "Billed meals", value: `${finance.mealsBilled}` },
           { label: "Unused slots", value: `${finance.unusedCapacity}` },
           { label: "Max commitment", value: money(maxExposure) },

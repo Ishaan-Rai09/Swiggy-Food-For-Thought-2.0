@@ -6,7 +6,7 @@ import { Card, CardHeader, EmptyState } from "@/components/real/ui";
 import { EventStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
-import { dateLabel, money } from "@/lib/utils";
+import { dateLabel, money, plural } from "@/lib/utils";
 
 export default function OrganiserEventsPage() {
   const { state, loading } = useReal();
@@ -17,7 +17,7 @@ export default function OrganiserEventsPage() {
       <PageHeader
         eyebrow="My events"
         title="Events you organise"
-        description="Every booking is real data. Open an event to see registrations, live requests, final acknowledgement and payments."
+        description="Open an event to see registrations, meal requests, the final count, acknowledgement and payments."
         actions={
           <Link
             href="/organiser/events/new"
@@ -65,12 +65,12 @@ export default function OrganiserEventsPage() {
                       {dateLabel(event.date)} · {event.category} · {restaurant?.name ?? "Kitchen"}
                     </p>
                     <p className="num mt-1.5 text-[11px] text-ink-600">
-                      {stats.registered} registered · {stats.confirmed} confirmed · {stats.checkedIn} checked in · {stats.lunch} meal requests · {purchases} student purchases
+                      {stats.registered} registered · {stats.confirmed} confirmed · {stats.checkedIn} checked in · {plural(stats.lunch, "meal request")} · {plural(purchases, "student purchase")}
                     </p>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="text-right">
-                      <p className="num text-[13px] font-medium text-ink">{event.finalQuantity ?? event.guaranteedMeals} meals</p>
+                      <p className="num text-[13px] font-medium text-ink">{plural(event.finalQuantity ?? event.guaranteedMeals, "meal")}</p>
                       <p className="text-[10.5px] text-muted">{money(event.mealPrice)} per meal</p>
                     </div>
                     <ArrowRight className="size-4 text-muted" />

@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Text
 import { MetricCard, OfferStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { capacityView } from "@/lib/engine";
-import { clock, money } from "@/lib/utils";
+import { clock, dateTimeLabel, money, plural } from "@/lib/utils";
 import type { FestEvent } from "@/lib/types";
 
 function localInput(d: Date) {
@@ -79,7 +79,7 @@ export default function OrganiserCapacityPage() {
       ) : cutoffPassed ? (
         <Card className="border-warn/30 bg-warn-tint/40">
           <p className="px-4 py-3.5 text-[12px] leading-relaxed text-ink-600">
-            The preparation cutoff ({new Date(prepDeadline).toLocaleString("en-IN")}) has passed. No new surplus offers can be released. Existing paid student orders still appear in the kitchen queue.
+            The preparation cutoff ({dateTimeLabel(prepDeadline)}) has passed. No new surplus offers can be released. Existing paid student orders still appear in the kitchen queue.
           </p>
         </Card>
       ) : (
@@ -89,12 +89,12 @@ export default function OrganiserCapacityPage() {
             <Card>
               <CardHeader eyebrow="Ledger" title="Capacity ledger" description={event.name} />
               <div className="space-y-2 px-5 py-4 text-[12px]">
-                <div className="flex justify-between"><span className="text-muted">Total capacity reserved</span><span className="num font-medium">{capacity.reserved} meals</span></div>
-                <div className="flex justify-between"><span className="text-muted">Guaranteed minimum</span><span className="num font-medium">{event.guaranteedMeals} meals</span></div>
-                <div className="flex justify-between"><span className="text-muted">Final event meals (locked)</span><span className="num font-medium">{capacity.requirement} meals</span></div>
-                <div className="flex justify-between"><span className="text-muted">Unused flexible capacity</span><span className="num font-medium">{capacity.unused} slots</span></div>
-                <div className="flex justify-between"><span className="text-muted">Already released</span><span className="num font-medium">{capacity.released} slots</span></div>
-                <div className="flex justify-between border-t border-line pt-2.5"><span className="font-semibold">Releasable now</span><span className="num font-semibold">{capacity.releasable} slots</span></div>
+                <div className="flex justify-between"><span className="text-muted">Total capacity reserved</span><span className="num font-medium">{plural(capacity.reserved, "meal")}</span></div>
+                <div className="flex justify-between"><span className="text-muted">Guaranteed minimum</span><span className="num font-medium">{plural(event.guaranteedMeals, "meal")}</span></div>
+                <div className="flex justify-between"><span className="text-muted">Final event meals (locked)</span><span className="num font-medium">{plural(capacity.requirement, "meal")}</span></div>
+                <div className="flex justify-between"><span className="text-muted">Unused flexible capacity</span><span className="num font-medium">{plural(capacity.unused, "slot")}</span></div>
+                <div className="flex justify-between"><span className="text-muted">Already released</span><span className="num font-medium">{plural(capacity.released, "slot")}</span></div>
+                <div className="flex justify-between border-t border-line pt-2.5"><span className="font-semibold">Releasable now</span><span className="num font-semibold">{plural(capacity.releasable, "slot")}</span></div>
                 <p className="mt-2 rounded-[14px] border border-line bg-sand/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
                   You pay {money(event.mealPrice)} per event meal plus the reservation fee. Students pay the discounted offer price directly for each surplus meal they buy.
                 </p>
@@ -106,7 +106,7 @@ export default function OrganiserCapacityPage() {
                 <p><span className="num font-semibold text-orange">01</span> You lock the final event meal count.</p>
                 <p><span className="num font-semibold text-orange">02</span> Stage unused flexible slots at a discount before the cutoff.</p>
                 <p><span className="num font-semibold text-orange">03</span> Approve the offer; campus students see it instantly.</p>
-                <p><span className="num font-semibold text-orange">04</span> A student reserves a slot, then pays through the FlexiFest sandbox checkout.</p>
+                <p><span className="num font-semibold text-orange">04</span> A student reserves a slot, then pays through the FlexiFest test checkout.</p>
                 <p><span className="num font-semibold text-orange">05</span> Only paid orders enter the kitchen queue. Failed payments release the slot.</p>
               </div>
             </Card>
@@ -193,7 +193,7 @@ function CapacityForm({
               <option value="Non-veg">Non-veg</option>
             </Select>
           </Field>
-          <Field label="Offer expiry" hint={`Must be before cutoff ${new Date(prepDeadline).toLocaleString("en-IN")}`}>
+          <Field label="Offer expiry" hint={`Must be before cutoff ${dateTimeLabel(prepDeadline)}`}>
             <Input type="datetime-local" value={expiry} onChange={(e) => setExpiry(e.target.value)} required />
           </Field>
         </div>
@@ -202,7 +202,7 @@ function CapacityForm({
         </Field>
         <div className="rounded-[14px] border border-line bg-sand/50 px-3.5 py-3 text-[11.5px] leading-relaxed text-ink-600">
           <p className="text-[12px] font-semibold text-ink">Offer preview</p>
-          <p className="mt-1">{title} · {slots || 0} slots at {money(Number(price) || 0)}</p>
+          <p className="mt-1">{title} · {plural(Number(slots) || 0, "slot")} at {money(Number(price) || 0)}</p>
           <p className="num mt-0.5 text-muted">Potential student revenue {money((Number(slots) || 0) * (Number(price) || 0))} · pickup {clock(pickupStart)}–{clock(pickupEnd)} · hidden until approved</p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -246,9 +246,9 @@ function OffersCard({ eventId }: { eventId: string }) {
                     <OfferStatusBadge status={offer.status} />
                   </div>
                   <p className="num mt-1 text-[11px] text-muted">
-                    {offer.slots} slots · {money(offer.price)} each · {paidCount} paid · {offer.slotsRemaining} left · pickup {clock(offer.pickupStart)}–{clock(offer.pickupEnd)}
+                    {plural(offer.slots, "slot")} · {money(offer.price)} each · {paidCount} paid · {offer.slotsRemaining} left · pickup {clock(offer.pickupStart)}–{clock(offer.pickupEnd)}
                   </p>
-                  <p className="mt-0.5 text-[10.5px] text-muted">{expired ? "Expired" : `Expires ${new Date(offer.expiresAt).toLocaleString("en-IN")}`}</p>
+                  <p className="mt-0.5 text-[10.5px] text-muted">{expired ? "Expired" : `Expires ${dateTimeLabel(offer.expiresAt)}`}</p>
                 </div>
                 {offer.status === "pending" && !expired && (
                   <div className="flex flex-wrap gap-2">

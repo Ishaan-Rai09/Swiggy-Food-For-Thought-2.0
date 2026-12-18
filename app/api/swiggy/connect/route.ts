@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { getCurrentUser } from "@/lib/server/auth";
+import { appUrl, getCurrentUser } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db";
 import { buildAuthorizeUrl, getClientId, makePkcePair } from "@/lib/server/swiggy";
 import { rateLimit } from "@/lib/server/rate-limit";
@@ -8,9 +8,10 @@ import { rateLimit } from "@/lib/server/rate-limit";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const loginUrl = new URL("/login", request.url);
+  const base = appUrl(request.url);
+  const loginUrl = new URL("/login", base);
   const backWithError = (message: string) => {
-    const url = new URL("/organiser/swiggy", request.url);
+    const url = new URL("/organiser/swiggy", base);
     url.searchParams.set("swiggy_error", message);
     return NextResponse.redirect(url);
   };
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     });
     return NextResponse.redirect(buildAuthorizeUrl(clientId, state, verifier));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Could not start Swiggy connection";
-    return backWithError(message.slice(0, 200));
+    console.error("swiggy connect failed", err instanceof Error ? err.message : String(err));
+    return backWithError("Could not start the Swiggy connection. Try again in a moment.");
   }
 }

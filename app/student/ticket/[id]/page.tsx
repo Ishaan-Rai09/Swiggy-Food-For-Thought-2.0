@@ -7,7 +7,7 @@ import { Badge, Card, CardHeader } from "@/components/real/ui";
 import { PageHeader, QrPlate } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { mealPayload } from "@/lib/qr";
-import { clock, dateLabel, money } from "@/lib/utils";
+import { clock, dateLabel, dateTimeLabel, money } from "@/lib/utils";
 
 export default function StudentTicketPage() {
   const params = useParams<{ id: string }>();
@@ -38,7 +38,7 @@ export default function StudentTicketPage() {
       <PageHeader
         eyebrow={ticket.source === "offer" ? "Surplus meal token" : "Event meal token"}
         title={event?.name ?? "Meal token"}
-        description={event ? `${dateLabel(event.date)} · ${clock(event.collectionTime)} lunch · ${restaurant?.name ?? "Partner kitchen"}` : ""}
+        description={event ? `${dateLabel(event.date)} · ${clock(event.collectionTime)} lunch · ${restaurant?.name ?? "Campus kitchen"}` : ""}
       />
 
       <Card className="overflow-hidden">
@@ -47,7 +47,7 @@ export default function StudentTicketPage() {
             <Badge tone={ticket.source === "offer" ? "orange" : "ink"}>{ticket.source === "offer" ? "Surplus meal" : "Event meal"}</Badge>
             <Badge tone={redeemed ? "neutral" : "positive"} dot>{redeemed ? "Collected" : "Valid"}</Badge>
           </div>
-          <span className="num text-[11px] text-muted">Issued {new Date(ticket.issuedAt).toLocaleString("en-IN")}</span>
+          <span className="num text-[11px] text-muted">Issued {dateTimeLabel(ticket.issuedAt)}</span>
         </div>
 
         <div className="flex flex-col items-center px-5 py-6">
@@ -57,7 +57,7 @@ export default function StudentTicketPage() {
           <p className="num mt-4 text-[20px] font-semibold tracking-[0.12em] text-ink">{ticket.token}</p>
           {redeemed ? (
             <p className="mt-3 flex items-center gap-1.5 rounded-[14px] border border-line bg-sand px-3 py-2 text-[11.5px] text-ink-600">
-              <CheckCircle2 className="size-3.5 text-positive" /> Collected at {ticket.redeemedAt ? new Date(ticket.redeemedAt).toLocaleString("en-IN") : "the counter"}. This token cannot be used again.
+              <CheckCircle2 className="size-3.5 text-positive" /> Collected at {ticket.redeemedAt ? dateTimeLabel(ticket.redeemedAt) : "the counter"}. This token cannot be used again.
             </p>
           ) : (
             <p className="mt-3 flex items-center gap-1.5 rounded-[14px] border border-line bg-sand px-3 py-2 text-[11.5px] text-ink-600">

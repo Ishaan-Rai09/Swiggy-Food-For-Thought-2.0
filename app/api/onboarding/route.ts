@@ -16,12 +16,10 @@ export async function POST(request: Request) {
     if (!rateLimit(`onboarding:${user._id}`, 10, 60_000)) {
       return NextResponse.json(tooManyRequests(), { status: 429 });
     }
-    const body = await readJson<{ role?: string; inviteCode?: string; setupCode?: string; profile?: Record<string, unknown> }>(request);
+    const body = await readJson<{ role?: string; profile?: Record<string, unknown> }>(request);
     const db = await getDb();
     const updated = await completeOnboarding(db, user, {
       role: body.role ?? "",
-      inviteCode: body.inviteCode,
-      setupCode: body.setupCode,
       profile: body.profile,
     });
     await setSessionCookie({ uid: updated._id, role: updated.activeRole });

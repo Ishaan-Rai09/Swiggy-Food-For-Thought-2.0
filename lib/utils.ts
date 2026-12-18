@@ -43,12 +43,32 @@ export function timeOfDay(iso: string) {
 
 export function dateLabel(isoDate: string) {
   const d = new Date(`${isoDate}T12:00:00`);
-  return d.toLocaleDateString("en-IN", {
+  const parts = new Intl.DateTimeFormat("en-IN", {
     weekday: "short",
     day: "2-digit",
     month: "short",
     year: "numeric",
+  }).formatToParts(d);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("weekday")}, ${get("day")} ${get("month")} ${get("year")}`.trim();
+}
+
+export function dateTimeLabel(value: string | Date) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
   });
+}
+
+/** "1 meal" / "3 meals" — avoids "1 meals" in counters and summaries. */
+export function plural(count: number, one: string, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 export function shortDate(isoDate: string) {

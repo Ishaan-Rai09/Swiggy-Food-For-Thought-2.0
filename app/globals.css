@@ -46,6 +46,13 @@
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  [role="button"] {
+    touch-action: manipulation;
   }
   h1,
   h2,
@@ -96,6 +103,13 @@
   .no-scrollbar {
     scrollbar-width: none;
   }
+  /* Keep installed-app content clear of notches and home indicators. */
+  .pwa-safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pwa-safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
 
 /* ------------------------- real app design language ------------------------ */
@@ -136,22 +150,6 @@
   opacity: 0.05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-@keyframes real-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-.real-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: real-marquee 32s linear infinite;
-}
-.real-marquee-track:hover {
-  animation-play-state: paused;
-}
 @keyframes real-pulse-dot {
   0%,
   100% {
@@ -167,7 +165,6 @@
   animation: real-pulse-dot 1.8s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .real-marquee-track,
   .real-pulse-dot {
     animation: none;
   }

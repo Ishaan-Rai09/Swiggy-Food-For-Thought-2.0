@@ -88,9 +88,9 @@ export default function StudentHome() {
                     <p className="real-eyebrow">Lunch</p>
                     <p className="num mt-1 text-[13px] font-medium">{clock(event.collectionTime)}</p>
                   </div>
-                  <div className="px-4 py-3">
+                  <div className="min-w-0 px-4 py-3">
                     <p className="real-eyebrow">Kitchen</p>
-                    <p className="mt-1 truncate text-[12px] font-medium" title={restaurant?.name}>{restaurant?.name ?? "—"}</p>
+                    <p className="mt-1 break-words text-[11.5px] font-medium leading-tight" title={restaurant?.name}>{restaurant?.name ?? "—"}</p>
                   </div>
                   <div className="px-4 py-3">
                     <p className="real-eyebrow">Meal</p>

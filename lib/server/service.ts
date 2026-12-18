@@ -22,7 +22,7 @@ import type {
 } from "@/lib/types";
 import { buildForecast } from "@/lib/engine";
 import { CAMPUSES } from "@/lib/seed";
-import { makeToken, uid } from "@/lib/utils";
+import { makeToken, plural, uid } from "@/lib/utils";
 import { googleConfigured } from "./auth";
 import { authSecretConfigured, encryptSecret, randomCode } from "./crypto";
 import { passExpiryForEvent, signCheckInPass, verifyCheckInPass } from "./pass";
@@ -333,7 +333,16 @@ export async function buildSnapshot(db: Db, user: UserDoc): Promise<RealSnapshot
         };
 
   const rawEvents = await db.collection<EventDoc>("events").find(eventFilter).sort({ date: 1, createdAt: 1 }).toArray();
-  const events = rawEvents.map(normalizeEvent) as EventDoc[];
+  const events = rawEvents.map(normalizeEvent).map((e) =>
+    role === "student"
+      ? {
+          ...e,
+          // Students only need to know their own membership; never expose other students' ids.
+          registeredStudentIds: e.registeredStudentIds.includes(user._id) ? [user._id] : [],
+          confirmedStudentIds: (e.confirmedStudentIds ?? []).includes(user._id) ? [user._id] : [],
+        }
+      : e,
+  ) as EventDoc[];
   const eventIds = events.map((e) => e._id);
 
   // Defensive: release unpaid reservations that have expired so inventory is accurate.
@@ -526,8 +535,6 @@ async function issueEventTicket(db: Db, eventId: string, studentId: string) {
 
 export interface OnboardingInput {
   role: string;
-  inviteCode?: string;
-  setupCode?: string;
   profile?: Record<string, unknown>;
 }
 
@@ -548,7 +555,6 @@ export async function completeOnboarding(db: Db, user: UserDoc, input: Onboardin
     nextProfile.campus = CAMPUSES.includes(str(profile.campus, 80)) ? str(profile.campus, 80) : CAMPUSES[0];
   } else {
     // Organiser onboarding: any signed-in Google user can add the organiser role.
-    // No shared setup code or invite codes are required.
     nextProfile.campus = CAMPUSES.includes(str(profile.campus, 80)) ? str(profile.campus, 80) : CAMPUSES[0];
     if (!user.roles.includes("organiser")) {
       const phone = str(profile.phone, 20);
@@ -923,7 +929,7 @@ export async function performAction(db: Db, user: UserDoc, type: string, payload
       const shortfall = Math.max(0, lunch - approved.max);
       if (shortfall > 0 && p.acceptShortfall !== true) {
         throw new ActionError(
-          `Demand (${lunch}) exceeds the approved capacity (${approved.max}). Confirm a shortfall of ${shortfall} meal(s) to continue, or revise the booking capacity.`,
+          `Demand (${lunch}) exceeds the approved capacity (${approved.max}). Confirm a shortfall of ${plural(shortfall, "meal")} to continue, or revise the booking capacity.`,
         );
       }
       const at = now();

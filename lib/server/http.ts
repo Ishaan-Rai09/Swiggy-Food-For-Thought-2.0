@@ -11,7 +11,7 @@ export class RequestError extends Error {
  * Origin header it must match this deployment's host. Requests without an Origin
  * header (server-to-server, smoke tests) are allowed; cookies are SameSite=Lax.
  */
-function assertSameOrigin(request: Request) {
+export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return;
   try {

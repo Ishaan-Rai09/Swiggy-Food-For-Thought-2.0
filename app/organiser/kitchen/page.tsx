@@ -5,7 +5,7 @@ import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/real/u
 import { OrderStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
 import { kitchenView, isPaidOrder } from "@/lib/engine";
-import { clock, dateLabel, money } from "@/lib/utils";
+import { clock, dateLabel, money, plural } from "@/lib/utils";
 
 const STATUS_ORDER = [
   { value: "awaiting", label: "Awaiting" },
@@ -62,7 +62,7 @@ export default function OrganiserKitchenPage() {
                       <p className="real-eyebrow">Total to prepare</p>
                       <p className="num mt-1 text-[36px] font-medium leading-none text-ink">{view.total}</p>
                       <p className="num mt-2 text-[11.5px] text-muted">
-                        {view.eventMeals} organiser event meals + {view.offerMeals} student-paid surplus meals
+                        {plural(view.eventMeals, "organiser event meal")} + {plural(view.offerMeals, "student-paid surplus meal")}
                       </p>
                     </div>
                     <div className="rounded-[14px] border border-line bg-sand/50 px-3 py-2 text-[11.5px] text-ink-600">
@@ -106,7 +106,7 @@ export default function OrganiserKitchenPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 border-t border-line bg-sand/30 px-5 py-3 text-[11px] text-muted">
-                  <UtensilsCrossed className="size-3.5" /> Only tokens redeemed at pickups reduce the queue. Duplicate tokens are blocked on the server.
+                  <UtensilsCrossed className="size-3.5" /> Only tokens redeemed at pickups reduce the queue. Duplicate tokens are blocked automatically.
                 </div>
               </Card>
             );

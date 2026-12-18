@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Check, QrCode, ShieldCheck, UtensilsCrossed } from "lucide-react";
+import { AlertCircle, ArrowRight, QrCode, ShieldCheck, UtensilsCrossed } from "lucide-react";
 import { useEffect, useState } from "react";
 import { roleHome } from "@/lib/role";
 import type { Role } from "@/lib/types";
@@ -13,13 +13,12 @@ interface SessionResp {
 }
 
 const ERRORS: Record<string, string> = {
-  google_not_configured: "Google sign-in is not set up yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.local, then restart the server.",
+  unavailable: "Sign-in is temporarily unavailable. Please try again later.",
   google_cancelled: "Google sign-in was cancelled. Try again.",
   state_mismatch: "The sign-in session expired. Try again.",
-  google_token: "Google did not return a token. Check your client ID, client secret and redirect URI.",
-  google_profile: "Google did not return a verified email address.",
-  google_failed: "Sign-in failed. Check the server logs and Google OAuth settings.",
-  server_secret: "AUTH_SECRET is missing or shorter than 32 characters. Sign-in is off until the server admin sets it.",
+  google_token: "Google sign-in could not be completed. Try again.",
+  google_profile: "Google did not share a verified email address.",
+  google_failed: "Sign-in failed. Please try again.",
 };
 
 export default function LoginPage() {
@@ -61,14 +60,14 @@ export default function LoginPage() {
 
         <div className="relative max-w-[560px]">
           <p className="real-eyebrow flex items-center gap-2 text-orange">
-            <span className="inline-block h-px w-6 bg-orange" /> Real workspace
+            <span className="inline-block h-px w-6 bg-orange" /> Your workspace
           </p>
           <h1 className="real-display mt-6 text-[clamp(3rem,5.6vw,5.4rem)] uppercase leading-[0.88] tracking-[-0.045em]">
             Cook what campus <span className="font-serif-accent normal-case tracking-[-0.02em] text-orange">actually</span> eats.
           </h1>
           <p className="mt-6 max-w-[440px] text-[14px] leading-relaxed text-ivory/60">
-            One shared live state for organisers and students, with real Swiggy MCP ordering attached directly to the
-            organiser. Sign in once, then pick the role that fits you. You can add more roles later.
+            Live meal counts for organisers and students, with real Swiggy ordering attached directly to the
+            organiser. Sign in once, then pick the role that fits you. You can add the other role later.
           </p>
         </div>
 
@@ -76,7 +75,7 @@ export default function LoginPage() {
           {[
             { icon: UtensilsCrossed, label: "Live meal counts", value: "Locked before cooking" },
             { icon: QrCode, label: "One-time tokens", value: "Redeemed once at pickup" },
-            { icon: ShieldCheck, label: "Server-checked roles", value: "Stored in MongoDB" },
+            { icon: ShieldCheck, label: "Private workspaces", value: "Checked for every action" },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -105,8 +104,8 @@ export default function LoginPage() {
             </p>
             <h2 className="real-display mt-4 text-[34px] text-ink sm:text-[42px]">Sign in with Google</h2>
             <p className="mt-3 text-[13.5px] leading-relaxed text-ink-600">
-              Google confirms who you are. After sign-in you pick your role — organiser or student — and we store it in
-              MongoDB. No setup or invite codes are needed.
+              Google confirms who you are. After sign-in you choose your role — organiser or student. You can add the
+              other role later.
             </p>
 
             {error && (
@@ -117,24 +116,9 @@ export default function LoginPage() {
             )}
 
             {(mongoMissing || googleMissing || authMissing) && (
-              <div className="mt-5 space-y-2 rounded-[18px] border border-warn/30 bg-warn-tint px-4 py-3.5 text-[11.5px] leading-relaxed text-ink-600">
-                <p className="text-[12px] font-semibold text-ink">Setup still needed in .env.local</p>
-                {mongoMissing && (
-                  <p>
-                    <code className="font-mono text-[11px]">MONGODB_URI</code> — your MongoDB Atlas connection string.
-                  </p>
-                )}
-                {googleMissing && (
-                  <p>
-                    <code className="font-mono text-[11px]">GOOGLE_CLIENT_ID</code> and{" "}
-                    <code className="font-mono text-[11px]">GOOGLE_CLIENT_SECRET</code> — create an OAuth client in Google Cloud
-                    Console. Authorised redirect URI:{" "}
-                    <code className="break-all font-mono text-[11px]">http://localhost:3000/api/auth/google/callback</code>
-                  </p>
-                )}
-                <p>
-                  <code className="font-mono text-[11px]">AUTH_SECRET</code> — a random string of at least 32 characters.
-                </p>
+              <div className="mt-5 flex items-start gap-2.5 rounded-[18px] border border-warn/30 bg-warn-tint px-4 py-3.5 text-[12px] leading-relaxed text-ink-600">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-warn" />
+                <span>Sign-in is temporarily unavailable. Please try again later.</span>
               </div>
             )}
 
@@ -146,30 +130,8 @@ export default function LoginPage() {
             </a>
 
             <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">
-              No passwords are stored. Your session is an HTTP-only cookie signed with AUTH_SECRET.
+              No passwords are stored. Your sign-in stays private to this browser.
             </p>
-
-            {config && (
-              <div className="mt-8 border-t border-line pt-5">
-                <p className="real-eyebrow text-muted">Service status</p>
-                <div className="mt-3 space-y-2">
-                  {[
-                    { label: "MongoDB", ok: config.mongo, detail: config.mongo ? "Connected" : "MONGODB_URI missing" },
-                    { label: "Google sign-in", ok: config.google, detail: config.google ? "Configured" : "Client ID or secret missing" },
-                    { label: "Session secret", ok: config.auth, detail: config.auth ? "Strong secret set" : "Missing or too short" },
-                    { label: "Online checkout", ok: true, detail: "Sandbox mode · always on" },
-                  ].map((row) => (
-                    <div key={row.label} className="flex items-center justify-between gap-3 text-[12px]">
-                      <span className="font-medium text-ink">{row.label}</span>
-                      <span className="flex items-center gap-1.5 text-muted">
-                        {row.ok && <Check className="size-3.5 text-positive" />}
-                        <span className={row.ok ? "text-positive" : undefined}>{row.detail}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
                             <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink">

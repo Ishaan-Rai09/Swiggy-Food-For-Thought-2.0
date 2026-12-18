@@ -20,8 +20,8 @@ import {
   ChefHat,
   Plug,
   QrCode,
+  Recycle,
   ScanLine,
-  Sparkles,
   Ticket,
   Users,
   UtensilsCrossed,
@@ -77,7 +77,7 @@ function Word({
   children: string;
   accent?: boolean;
 }) {
-  const opacity = useTransform(progress, range, [0.16, 1]);
+  const opacity = useTransform(progress, range, [0.45, 1]);
   return (
     <motion.span style={{ opacity }} className={cn("inline-block", accent && "text-orange")}>
       {children}&nbsp;
@@ -118,7 +118,7 @@ const STEPS = [
     n: "01",
     icon: CalendarCheck,
     title: "Organiser opens the event",
-    body: "Connect Swiggy directly, import a real restaurant menu or order on Swiggy, set guaranteed and flexible meals, then publish the event to campus.",
+    body: "Connect Swiggy directly, import a restaurant menu or order on Swiggy, set guaranteed and flexible meals, then publish the event to campus."
   },
   {
     n: "02",
@@ -134,7 +134,7 @@ const STEPS = [
   },
   {
     n: "04",
-    icon: Sparkles,
+    icon: Recycle,
     title: "Surplus finds a student",
     body: "Unused preparation capacity is released at a discount. Other students buy those meals independently, so nothing is wasted and the organiser is not charged for them.",
   },
@@ -161,16 +161,6 @@ const ROLES: {
     body: "Confirms attendance, walks in with a QR pass and picks lunch or skip. Never opens a payment screen.",
     points: ["One tap to confirm attendance", "Gate pass and meal token in the app", "Claim discounted surplus meals"],
   },
-];
-
-const TICKER = [
-  "Flexible capacity",
-  "Live check-ins",
-  "One-time QR tokens",
-  "Surplus meals",
-  "Swiggy MCP ordering",
-  "Online + offline billing",
-  "Independent student surplus checkout",
 ];
 
 /* ---------------------------------- page ---------------------------------- */
@@ -295,7 +285,7 @@ export function Landing() {
               transition={{ duration: 0.8, delay: 0.3 }}
               className="hidden font-mono text-[10.5px] uppercase tracking-[0.14em] text-ivory/40 sm:block"
             >
-              Live product · MongoDB · Google sign-in
+              Live product · Google sign-in
             </motion.p>
           </div>
 
@@ -343,9 +333,9 @@ export function Landing() {
             >
               <div className="w-[300px] rounded-[22px] border border-ivory/12 bg-ivory/[0.04] p-5">
                 <div className="flex items-center justify-between">
-                  <p className="real-eyebrow text-ivory/45">Live event</p>
+                  <p className="real-eyebrow text-ivory/45">Sample event</p>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-orange/15 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-orange">
-                    <span className="size-1.5 rounded-full bg-orange real-pulse-dot" /> Live
+                    Preview
                   </span>
                 </div>
                 <p className="mt-3 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">TechFest &apos;26 · Day 2</p>
@@ -368,7 +358,7 @@ export function Landing() {
                   />
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-ivory/45">
-                  420 registered · count locks in 02:14:09 · kitchen is Helly&apos;s Kitchen
+                  420 registered · count locks at 12:00 PM · kitchen is Helly&apos;s Kitchen
                 </p>
               </div>
             </motion.div>
@@ -383,8 +373,8 @@ export function Landing() {
             {[
               { value: "₹0", label: "Students never pay in the app" },
               { value: "2", label: "Roles: organiser and student" },
-              { value: "1×", label: "One-time QR meal tokens" },
-              { value: "MCP", label: "Real Swiggy menu + ordering" },
+              { value: "1 scan", label: "One-time QR meal tokens" },
+              { value: "Swiggy", label: "Live menus and ordering" },
             ].map((stat) => (
               <div key={stat.label}>
                 <p className="num text-[26px] font-medium leading-none tracking-[-0.04em] text-ivory sm:text-[32px]">{stat.value}</p>
@@ -395,32 +385,13 @@ export function Landing() {
         </div>
       </section>
 
-      {/* ------------------------------ ticker ----------------------------- */}
-      <div className="overflow-hidden border-b border-line bg-ivory py-4">
-        <div className="real-marquee-track">
-          {[0, 1].map((copy) => (
-            <div key={copy} className="flex shrink-0 items-center" aria-hidden={copy === 1}>
-              {TICKER.map((item) => (
-                <span key={`${copy}-${item}`} className="flex items-center">
-                  <span className="whitespace-nowrap px-6 font-grotesk text-[15px] font-semibold uppercase tracking-[-0.01em] text-ink sm:text-[17px]">
-                    {item}
-                  </span>
-                  <span className="size-1.5 rounded-full bg-orange" />
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
       {/* ----------------------------- statement --------------------------- */}
       <section className="relative border-b border-line">
-        <div className="mx-auto max-w-[1400px] px-5 py-20 sm:px-8 sm:py-28 lg:py-36">
+        <div className="mx-auto max-w-[1400px] px-5 pb-20 pt-12 sm:px-8 sm:pb-28 sm:pt-16 lg:pb-36 lg:pt-20">
           <Reveal className="flex items-center justify-between gap-4">
             <p className="real-eyebrow flex items-center gap-2 text-orange-dark">
               <span className="inline-block h-px w-6 bg-orange" /> The problem
             </p>
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted">01 / 04</p>
           </Reveal>
           <div className="mt-8 max-w-[1180px] sm:mt-10">
             <StatementWords />
@@ -457,8 +428,8 @@ export function Landing() {
                 number.
               </h2>
               <p className="mt-6 max-w-[380px] text-[14px] leading-relaxed text-ivory/60">
-                Every step is stored in MongoDB and checked on the server. Nothing depends on a spreadsheet, a group chat or a
-                guess at the gate.
+                Every step stays in sync between the organiser desk and student phones. No spreadsheets, group chats or
+                guesswork at the gate.
               </p>
               <Link
                 href="/login"
@@ -509,7 +480,7 @@ export function Landing() {
               </h2>
             </div>
             <p className="max-w-[280px] text-[13px] leading-relaxed text-muted">
-              Google proves who you are. Your role lives in MongoDB, and every page and API call checks it on the server.
+              Google proves who you are. Your role is saved to your account, and each workspace keeps your data separate.
             </p>
           </Reveal>
 
@@ -561,8 +532,8 @@ export function Landing() {
                   Numbers that <span className="font-serif-accent normal-case tracking-[-0.02em] text-orange">move</span> as the day does.
                 </h2>
                 <p className="mt-5 max-w-[400px] text-[14px] leading-relaxed text-ivory/60">
-                  Check-ins update live. Lunch requests update with them. The final count, the bill and the savings all follow
-                  from the same shared state.
+                  Check-ins update live. Lunch requests update with them. The final count, the bill and the savings all come
+                  from the same shared data.
                 </p>
               </Reveal>
 
@@ -570,7 +541,7 @@ export function Landing() {
                 {[
                   { icon: ScanLine, title: "Live check-in desk", body: "Scan a gate pass or search by roll number. The count moves as students walk in." },
                   { icon: BarChart3, title: "Bill and savings", body: "Event meals × price + reservation fee. Student surplus purchases are separate. Compare it with a fixed booking." },
-                  { icon: Plug, title: "Swiggy MCP ordering", body: "The organiser connects Swiggy directly. Its real menu becomes the event meal, and real cart, coupon, payment and order tools run through the same MCP connection." },
+                  { icon: Plug, title: "Swiggy ordering", body: "The organiser links Swiggy directly. Its real menu can become the event meal, and live cart, coupon, payment and order actions run on the organiser's own Swiggy account." }
                 ].map((f, i) => {
                   const Icon = f.icon;
                   return (
@@ -595,11 +566,11 @@ export function Landing() {
               <div className="relative rounded-[22px] border border-line bg-ivory p-5 text-ink shadow-pop sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="real-eyebrow text-muted">Organiser overview</p>
+                    <p className="real-eyebrow text-muted">Organiser overview · sample</p>
                     <p className="mt-1.5 font-grotesk text-[19px] font-semibold tracking-[-0.02em]">TechFest &apos;26 · Day 2</p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-positive/20 bg-positive-tint px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-positive">
-                    <span className="size-1.5 rounded-full bg-positive real-pulse-dot" /> Live
+                    Preview
                   </span>
                 </div>
 
@@ -677,11 +648,11 @@ export function Landing() {
               Connected to <span className="font-serif-accent normal-case tracking-[-0.02em] text-orange">Swiggy</span>, not copy-pasted.
             </h2>
             <p className="mt-5 max-w-[480px] text-[14px] leading-relaxed text-ink-600">
-              The organiser links their own Swiggy account once with OAuth. FlexiFest uses Swiggy&apos;s MCP server to fetch real
-              addresses, search restaurants, import live menus, build carts, apply coupons, fetch payment options, place real orders and track delivery.
+              The organiser links their own Swiggy account once. FlexiFest then fetches real
+              addresses, searches restaurants, imports live menus, builds carts, applies coupons, fetches payment options, places real orders and tracks delivery.
             </p>
             <div className="mt-7 flex flex-wrap gap-2">
-              {["OAuth 2.1 + PKCE", "Swiggy MCP", "Real menu import", "Tokens kept on the server"].map((tag) => (
+              {["Secure Swiggy sign-in", "Real menu import", "Real ordering", "Your own Swiggy account"].map((tag) => (
                 <span key={tag} className="rounded-full border border-line bg-paper px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-600">
                   {tag}
                 </span>
@@ -691,7 +662,7 @@ export function Landing() {
 
           <div>
             {[
-              { n: "01", title: "Connect", body: "The organiser signs in to Swiggy through a secure OAuth redirect from the organiser workspace." },
+              { n: "01", title: "Connect", body: "The organiser signs in to Swiggy from the organiser workspace. FlexiFest never sees the Swiggy password." },
               { n: "02", title: "Import", body: "Search real restaurants near the saved address and pull a live menu with prices and dishes." },
               { n: "03", title: "Order", body: "Build a live cart, apply coupons, choose a Swiggy payment option and place or track the real order." },
             ].map((step, i) => (
@@ -733,7 +704,7 @@ export function Landing() {
                 Sign in with Google <ArrowUpRight className="size-4" />
               </Link>
               <p className="max-w-[320px] text-[12.5px] leading-relaxed text-ink/70">
-                Any signed-in Google user can join as an organiser or a student. No setup code or invite codes are needed.
+                Any Google account can join as an organiser or a student. Add both roles any time.
               </p>
             </div>
           </Reveal>
@@ -751,8 +722,8 @@ export function Landing() {
               <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ivory/40">by Swiggy</span>
             </div>
             <p className="mt-4 max-w-[440px] text-[11.5px] leading-relaxed text-ivory/45">
-              Flexible meal booking for campus events. Built on MongoDB, Google sign-in, a sandbox checkout and Swiggy MCP.
-              Event bills and student surplus purchases are separate; Swiggy orders are placed directly by the organiser.
+              Flexible meal booking for campus events, with Google sign-in, secure Swiggy ordering and a clearly marked test
+              checkout. Event bills and student surplus purchases are separate; Swiggy orders are placed directly by the organiser.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-[12px] text-ivory/55">

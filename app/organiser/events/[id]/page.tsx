@@ -11,7 +11,7 @@ import { OnlineCheckout } from "@/components/real/online-checkout";
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { paidTotal, realFinance, studentPurchases } from "@/lib/real/finance";
-import { clock, dateLabel, money } from "@/lib/utils";
+import { clock, dateLabel, dateTimeLabel, money, plural } from "@/lib/utils";
 
 export default function OrganiserEventDetail() {
   const params = useParams<{ id: string }>();
@@ -175,7 +175,7 @@ export default function OrganiserEventDetail() {
                   <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div className="rounded-[14px] border border-line bg-sand/50 p-3.5 text-[11.5px] leading-relaxed text-ink-600">
                       <p className="font-semibold text-ink">Server-calculated final quantity</p>
-                      <p className="num mt-1 text-[26px] font-medium text-ink">{finalQuantity} meals</p>
+                      <p className="num mt-1 text-[26px] font-medium text-ink">{plural(finalQuantity, "meal")}</p>
                       <p className="mt-1">Guaranteed minimum {approvedGuaranteed} · kitchen-approved max {maxApproved}</p>
                     </div>
                     <div className="rounded-[14px] border border-line bg-sand/50 p-3.5 text-[11.5px] leading-relaxed text-ink-600">
@@ -186,18 +186,18 @@ export default function OrganiserEventDetail() {
                   </div>
                   {shortfall > 0 && (
                     <div className="space-y-2 rounded-[14px] border border-warn/35 bg-warn-tint/50 px-3.5 py-3 text-[11.5px] leading-relaxed text-ink-600">
-                      <p className="font-semibold text-ink">Demand exceeds approved capacity by {shortfall} meal{shortfall === 1 ? "" : "s"}</p>
+                      <p className="font-semibold text-ink">Demand exceeds approved capacity by {plural(shortfall, "meal")}</p>
                       <p>
                         {stats.lunch} students requested a meal but the kitchen approved only {maxApproved}. The final order is capped at {maxApproved}; never silently exceed capacity. Ask the kitchen to revise capacity or confirm the shortfall explicitly.
                       </p>
                       <label className="flex items-start gap-2 text-[11.5px] font-medium text-ink">
                         <input type="checkbox" checked={acceptShortfall} onChange={(e) => setAcceptShortfall(e.target.checked)} className="mt-0.5" />
-                        I understand {shortfall} meal request{shortfall === 1 ? "" : "s"} will be short and want to lock at {maxApproved} meals.
+                        I understand {plural(shortfall, "meal request")} will be short and want to lock at {plural(maxApproved, "meal")}.
                       </label>
                     </div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-muted">Locking is final. The quantity is computed from real student meal requests on the server.</p>
+                    <p className="text-[11px] text-muted">Locking is final. The quantity comes from real student meal requests.</p>
                     <Button onClick={() => void lock()} loading={lockBusy} disabled={shortfall > 0 && !acceptShortfall} icon={<Lock className="size-4" />}>
                       Lock final quantity at {finalQuantity}
                     </Button>
@@ -205,14 +205,14 @@ export default function OrganiserEventDetail() {
                 </>
               ) : (
                 <div className="space-y-2.5">
-                  <DataRow label="Locked quantity" value={`${event.finalQuantity ?? approvedGuaranteed} meals`} />
+                  <DataRow label="Locked quantity" value={plural(event.finalQuantity ?? approvedGuaranteed, "meal")} />
                   <DataRow label="Eligible meal requests" value={`${stats.lunch} students`} />
-                  <DataRow label="Locked at" value={event.lockedAt ? new Date(event.lockedAt).toLocaleString("en-IN") : "—"} />
-                  <DataRow label="Kitchen acknowledgement" value={event.restaurantAck === "accepted" ? "Accepted" : event.restaurantAck === "cannot-fulfil" ? "Cannot fulfil — renegotiate" : "Awaiting kitchen"} />
-                  <DataRow label="Unused flexible capacity" value={`${unusedFlexible} slots`} />
+                  <DataRow label="Locked at" value={event.lockedAt ? dateTimeLabel(event.lockedAt) : "—"} />
+                  <DataRow label="Final order acknowledgement" value={event.restaurantAck === "accepted" ? "Accepted" : event.restaurantAck === "cannot-fulfil" ? "Cannot fulfil — renegotiate" : "Awaiting your acknowledgement"} />
+                  <DataRow label="Unused flexible capacity" value={plural(unusedFlexible, "slot")} />
                   {(event.shortfall ?? 0) > 0 && (
                     <p className="rounded-[14px] border border-warn/30 bg-warn-tint/50 px-3 py-2 text-[11.5px] text-ink-600">
-                      {event.shortfall} meal request{event.shortfall === 1 ? "" : "s"} exceeded the approved capacity and remain unfilled.
+                      {plural(event.shortfall ?? 0, "meal request")} exceeded the approved capacity and remain unfilled.
                     </p>
                   )}
                 </div>
@@ -290,9 +290,9 @@ export default function OrganiserEventDetail() {
                   {purchases.orders.map((o) => {
                     const student = state.students.find((s) => s.id === o.studentId);
                     return (
-                      <div key={o.id} className="flex items-center justify-between gap-2 text-[11.5px]">
-                        <span className="text-ink-600">{student?.name ?? "Student"} · <span className="num">{o.token}</span></span>
-                        <span className="flex items-center gap-2">
+                      <div key={o.id} className="flex flex-col gap-1.5 text-[11.5px] sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+                        <span className="min-w-0 truncate text-ink-600">{student?.name ?? "Student"} · <span className="num">{o.token}</span></span>
+                        <span className="flex shrink-0 items-center gap-2">
                           <OrderStatusBadge status={o.status} />
                           <span className="num text-ink-600">{money(o.amount)} student-paid</span>
                         </span>
@@ -335,7 +335,7 @@ export default function OrganiserEventDetail() {
                         <div key={p.id} className="flex items-center justify-between gap-2 py-1 text-[11.5px]">
                           <span className="min-w-0 truncate text-ink-600">
                             {p.method === "online" ? "Online" : "Offline"} · <span className="num">{p.reference}</span>
-                            {p.status === "pending" && <span className="ml-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-warn">Awaiting kitchen</span>}
+                            {p.status === "pending" && <span className="ml-1.5 font-mono text-[9px] uppercase tracking-[0.08em] text-warn">Pending confirmation</span>}
                           </span>
                           <span className="num shrink-0">{money(p.amount)}</span>
                         </div>
@@ -361,7 +361,7 @@ export default function OrganiserEventDetail() {
                         Record offline payment ({money(due)})
                       </Button>
                       <p className="text-[10.5px] leading-relaxed text-muted">
-                        Online opens a secure card or UPI checkout (sandbox mode, no real money moves). Offline records cash or UPI and waits for you to confirm receipt in Billing.
+                        Online opens a card or UPI test checkout (no real money moves). Offline records cash or UPI and waits for you to confirm receipt in Billing.
                       </p>
                     </div>
                   )}
@@ -386,7 +386,7 @@ export default function OrganiserEventDetail() {
               <DataRow label="Meal price" value={money(event.mealPrice)} />
               <DataRow label="Reservation fee" value={money(event.reservationFee)} />
               <DataRow label="Max food budget" value={money(event.spendingLimit)} />
-              <DataRow label="Preparation cutoff" value={event.prepDeadline ? new Date(event.prepDeadline).toLocaleString("en-IN") : "—"} />
+              <DataRow label="Preparation cutoff" value={event.prepDeadline ? dateTimeLabel(event.prepDeadline) : "—"} />
               <DataRow label="Kitchen status" value={event.kitchenStatus} />
             </div>
           </Card>

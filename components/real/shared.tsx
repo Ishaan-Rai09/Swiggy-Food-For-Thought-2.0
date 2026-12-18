@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function EventStatusBadge({ status }: { status: EventStatus }) {
   const map: Record<EventStatus, { label: string; tone: "orange" | "positive" | "neutral" | "ink" | "warn" | "danger" }> = {
     draft: { label: "Draft", tone: "neutral" },
-    requested: { label: "Awaiting kitchen", tone: "warn" },
+    requested: { label: "Awaiting acceptance", tone: "warn" },
     confirmed: { label: "Booking confirmed", tone: "orange" },
     rejected: { label: "Booking rejected", tone: "danger" },
     cancelled: { label: "Cancelled", tone: "neutral" },
@@ -23,7 +23,7 @@ export function EventStatusBadge({ status }: { status: EventStatus }) {
 export function AckBadge({ ack }: { ack: AckStatus }) {
   if (ack === "accepted") return <Badge tone="positive" dot>Acknowledged</Badge>;
   if (ack === "cannot-fulfil") return <Badge tone="danger" dot>Cannot fulfil</Badge>;
-  return <Badge tone="warn" dot>Awaiting kitchen</Badge>;
+  return <Badge tone="warn" dot>Awaiting acknowledgement</Badge>;
 }
 
 export function OfferStatusBadge({ status }: { status: OfferStatus }) {
@@ -49,7 +49,7 @@ export function TokenBadge({ status }: { status: TicketStatus }) {
 export function BookingBadge({ status }: { status?: "requested" | "accepted" | "rejected" }) {
   if (status === "accepted") return <Badge tone="positive" dot>Booking accepted</Badge>;
   if (status === "rejected") return <Badge tone="danger" dot>Booking rejected</Badge>;
-  return <Badge tone="warn" dot>Awaiting kitchen</Badge>;
+  return <Badge tone="warn" dot>Awaiting acceptance</Badge>;
 }
 
 export function OrderStatusBadge({ status }: { status: string }) {

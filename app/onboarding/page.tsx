@@ -30,7 +30,7 @@ const ROLE_CARDS: { role: Role; icon: LucideIcon; tagline: string; description: 
     role: "organiser",
     icon: Users,
     tagline: "Own the event, Swiggy link and bill",
-    description: "Open to any signed-in user. Connect Swiggy MCP, import real menus, place real Swiggy orders, run check-ins, lock counts and release unused capacity.",
+    description: "Open to any signed-in user. Connect Swiggy, import real menus, place real Swiggy orders, run check-ins, lock counts and release unused capacity."
   },
 ];
 
@@ -129,7 +129,7 @@ export default function OnboardingPage() {
             )}
           </h1>
           <p className="mt-3 max-w-[620px] text-[13.5px] leading-relaxed text-ink-600">
-            Google confirms your identity. Your role is saved in MongoDB and checked on the server for every page and API call.
+            Google confirms your identity. Your roles are saved to your account, and each workspace stays separate.
           </p>
         </div>
 
@@ -226,7 +226,7 @@ export default function OnboardingPage() {
                 <p className="real-eyebrow text-orange-dark">Organiser</p>
                 <h2 className="mt-1.5 font-grotesk text-[17px] font-semibold tracking-[-0.02em]">Organiser workspace</h2>
                 <p className="mt-1 text-[12px] text-muted">
-                  No invite code needed. Connect your own Swiggy account from the Swiggy page inside the organiser workspace.
+                  Connect your own Swiggy account from the Swiggy page inside the organiser workspace.
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 px-5 py-5 sm:grid-cols-2 sm:px-6">
@@ -249,7 +249,7 @@ export default function OnboardingPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
             <p className="max-w-[430px] text-[11px] leading-relaxed text-muted">
-              Role changes are stored on your user record in MongoDB and re-checked on every API request.
+              Your roles apply immediately. You can switch between them from the account menu.
             </p>
             <Button type="submit" size="lg" loading={busy} disabled={!selected}>
               Continue to {selected ? ROLE_LABEL[selected] : "workspace"} <ArrowRight className="size-4" />

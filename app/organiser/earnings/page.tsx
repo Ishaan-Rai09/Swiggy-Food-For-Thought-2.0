@@ -7,7 +7,7 @@ import { MetricCard, OrderStatusBadge, PageHeader } from "@/components/real/shar
 import { useReal } from "@/lib/real/store";
 import { eventStats } from "@/lib/engine";
 import { paidTotal, realFinance, studentPurchases } from "@/lib/real/finance";
-import { dateLabel, money } from "@/lib/utils";
+import { dateLabel, dateTimeLabel, money } from "@/lib/utils";
 
 export default function OrganiserEarningsPage() {
   const { state, loading, act, toast } = useReal();
@@ -77,7 +77,7 @@ export default function OrganiserEarningsPage() {
                   <div className="min-w-0">
                     <p className="text-[12.5px] font-semibold text-ink">{event?.name ?? "Event"} · {money(p.amount)}</p>
                     <p className="num mt-0.5 text-[10.5px] text-muted">
-                      Offline · ref {p.reference} · recorded {new Date(p.at).toLocaleString("en-IN")}
+                      Offline · ref {p.reference} · recorded {dateTimeLabel(p.at)}
                     </p>
                   </div>
                   <Button size="sm" loading={busyId === p.id} onClick={() => void confirmReceived(p.id)} icon={<CheckCircle2 className="size-3.5" />}>
@@ -137,7 +137,7 @@ export default function OrganiserEarningsPage() {
       <Card>
         <CardHeader
           title="Student surplus purchases"
-          description="Paid directly by students through the clearly labelled FlexiFest sandbox checkout. These add preparation meals and revenue but are never added to your event bill."
+          description="Paid directly by students through the clearly labelled FlexiFest test checkout. These add preparation meals and revenue but are never added to your event bill."
         />
         {allStudentOrders.length === 0 ? (
           <EmptyState icon={<Wallet className="size-4" />} title="No student purchases yet" description="When students buy discounted surplus offers, each paid order is listed here." />
@@ -151,7 +151,7 @@ export default function OrganiserEarningsPage() {
                   <div className="min-w-0">
                     <p className="font-medium text-ink">{offer?.title ?? "Surplus meal"} <span className="text-muted">· {event?.name ?? "Event"}</span></p>
                     <p className="num mt-0.5 text-[10.5px] text-muted">
-                      Student-paid · ref {o.paymentReference ?? "—"} · {new Date(o.paidAt ?? o.createdAt).toLocaleString("en-IN")}
+                      Student-paid · ref {o.paymentReference ?? "—"} · {dateTimeLabel(o.paidAt ?? o.createdAt)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">
@@ -169,7 +169,7 @@ export default function OrganiserEarningsPage() {
         <Card>
           <CardHeader
             title="Event payment records"
-            description="Online payments settle at once through the sandbox checkout. Offline payments you record settle after you confirm receipt."
+            description="Online payments settle at once through the test checkout. Offline payments you record settle after you confirm receipt."
           />
           <div className="divide-y divide-line">
             {state.payments.map((p) => {
@@ -182,7 +182,7 @@ export default function OrganiserEarningsPage() {
                       {event?.name ?? "Event"} · {p.method === "online" ? "Online payment" : "Offline payment"}
                     </p>
                     <p className="num mt-0.5 text-[10.5px] text-muted">
-                      Ref {p.reference} · {new Date(p.at).toLocaleString("en-IN")}
+                      Ref {p.reference} · {dateTimeLabel(p.at)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5">

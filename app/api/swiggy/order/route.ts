@@ -16,6 +16,17 @@ function strField(obj: Record<string, unknown>, key: string, max = 160) {
   return typeof v === "string" ? v.slice(0, max) : undefined;
 }
 
+/** Only allow safe link schemes from Swiggy before storing or rendering them in an anchor. */
+function safeUrl(value: string | undefined) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return ["https:", "http:", "upi:"].includes(url.protocol) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function loadContext() {
   const user = await getCurrentUser();
   if (!user) return { error: NextResponse.json({ ok: false, message: "Sign in first." }, { status: 401 }) };
@@ -51,8 +62,8 @@ export async function GET() {
         totalAmount: o.totalAmount ?? null,
         addressId: o.addressId,
         paasId: o.paasId,
-        upiIntentUrl: o.upiIntentUrl,
-        bridgeUrl: o.bridgeUrl,
+        upiIntentUrl: safeUrl(o.upiIntentUrl ?? undefined),
+        bridgeUrl: safeUrl(o.bridgeUrl ?? undefined),
         isQrFlow: o.isQrFlow ?? false,
         items: o.items ?? [],
         placedAt: o.placedAt,
@@ -123,13 +134,13 @@ export async function POST(request: Request) {
         totalAmount: typeof data.totalAmount === "number" || typeof data.totalAmount === "string" ? data.totalAmount : null,
         addressId,
         paasId: strField(data, "paasId", 120),
-        upiIntentUrl: strField(data, "upiIntentUrl", 500),
-        bridgeUrl: strField(data, "bridgeUrl", 500),
+        upiIntentUrl: safeUrl(strField(data, "upiIntentUrl", 500)),
+        bridgeUrl: safeUrl(strField(data, "bridgeUrl", 500)),
         isQrFlow: data.isQrFlow === true,
         cartId: strField(data, "cartId", 120),
         lat: Number.isFinite(Number(data.lat)) ? Number(data.lat) : undefined,
         lng: Number.isFinite(Number(data.lng)) ? Number(data.lng) : undefined,
-        items: Array.isArray(data.items) ? data.items : [],
+        items: Array.isArray(data.items) ? data.items.slice(0, 40) : [],
         placedAt: at,
         updatedAt: at,
       };
@@ -145,8 +156,8 @@ export async function POST(request: Request) {
           totalAmount: doc.totalAmount ?? null,
           addressId: doc.addressId,
           paasId: doc.paasId ?? null,
-          upiIntentUrl: doc.upiIntentUrl ?? null,
-          bridgeUrl: doc.bridgeUrl ?? null,
+          upiIntentUrl: safeUrl(doc.upiIntentUrl ?? undefined) ?? null,
+          bridgeUrl: safeUrl(doc.bridgeUrl ?? undefined) ?? null,
           isQrFlow: doc.isQrFlow ?? false,
           cartId: doc.cartId ?? null,
           lat: doc.lat,
@@ -187,7 +198,6 @@ export async function POST(request: Request) {
         terminal,
         autoConfirmed: data.autoConfirmed === true || data.auto_confirmed === true,
         message: strField(data, "message", 240),
-        raw: data,
       });
     }
 

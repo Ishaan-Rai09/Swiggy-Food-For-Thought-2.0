@@ -1,5 +1,5 @@
-/* Swiggy FlexiFest service worker — offline shell for the demo PWA. */
-const VERSION = "flexifest-v3";
+/* Swiggy FlexiFest service worker — offline shell for the installed app. */
+const VERSION = "flexifest-v5";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
@@ -55,7 +55,7 @@ self.addEventListener("fetch", (event) => {
 
   // Public pages only: authenticated role pages must never sit in the cache.
   const cacheablePage = (pathname) =>
-    pathname === "/" || pathname === "/login" || pathname === "/offline" || pathname.startsWith("/demo");
+    pathname === "/" || pathname === "/login" || pathname === "/offline";
 
   // App pages: network first, then the last cached copy, then the offline page.
   if (request.mode === "navigate") {

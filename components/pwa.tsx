@@ -15,10 +15,28 @@ export function PwaRuntime() {
   const [offline, setOffline] = useState(false);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        /* registration is best-effort */
-      });
+    if ("serviceWorker" in navigator) {
+      if (process.env.NODE_ENV === "production") {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+          /* registration is best-effort */
+        });
+      } else {
+        // A service worker left over from a production preview breaks dev chunks.
+        void (async () => {
+          try {
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(registrations.map((registration) => registration.unregister()));
+            const keys = "caches" in window ? (await caches.keys()).filter((key) => key.startsWith("flexifest-")) : [];
+            await Promise.all(keys.map((key) => caches.delete(key)));
+            if ((registrations.length > 0 || keys.length > 0) && !sessionStorage.getItem("flexifest-sw-cleaned")) {
+              sessionStorage.setItem("flexifest-sw-cleaned", "1");
+              window.location.reload();
+            }
+          } catch {
+            /* cleanup is best effort */
+          }
+        })();
+      }
     }
 
     const onPrompt = (e: Event) => {

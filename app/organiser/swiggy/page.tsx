@@ -5,6 +5,7 @@ import { ExternalLink, Plug, RefreshCw, Search, ShoppingCart, Star, Trash2, Unpl
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input } from "@/components/real/ui";
 import { PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
+import { dateTimeLabel } from "@/lib/utils";
 import type { SwiggyAddress, SwiggyCart, SwiggyMenuSearchItem, SwiggyRestaurant, SwiggyStoredOrder } from "@/lib/real/types";
 
 interface PaymentMethodOption {
@@ -42,7 +43,7 @@ interface TrackedOrder {
   progressPercentage?: string;
 }
 
-const inputClass = "h-10 w-full rounded-[12px] border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-ink/40";
+const inputClass = "h-11 w-full rounded-[12px] border border-line bg-paper px-3 text-[16px] text-ink outline-none focus:border-ink/40 sm:h-10 sm:text-[13px]";
 
 function defaultCartItem(item: SwiggyMenuSearchItem, quantity: number): Record<string, unknown> | null {
   if (!item.menuItemId) return null;
@@ -74,9 +75,6 @@ function methodToPlaceArgs(method: PaymentMethodOption) {
 export default function OrganiserSwiggyPage() {
   const { state, loading, refresh, toast } = useReal();
   const [banner, setBanner] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
-  const [tools, setTools] = useState<{ name: string; description: string }[] | null>(null);
-  const [toolsError, setToolsError] = useState("");
-  const [toolsLoading, setToolsLoading] = useState(false);
   const [addresses, setAddresses] = useState<SwiggyAddress[]>([]);
   const [addressId, setAddressId] = useState("");
   const [addressError, setAddressError] = useState("");
@@ -119,22 +117,6 @@ export default function OrganiserSwiggyPage() {
     }
   }, []);
 
-  async function loadTools(force = false) {
-    if (!connected) return;
-    setToolsLoading(true);
-    setToolsError("");
-    try {
-      const res = await fetch(`/api/swiggy/tools${force ? "?refresh=1" : ""}`, { cache: "no-store" });
-      const json = (await res.json()) as { ok: boolean; tools?: { name: string; description: string }[]; message?: string };
-      if (json.ok) setTools(json.tools ?? []);
-      else setToolsError(json.message ?? "Could not load Swiggy tools.");
-    } catch {
-      setToolsError("Network error while loading Swiggy tools.");
-    } finally {
-      setToolsLoading(false);
-    }
-  }
-
   async function loadAddresses() {
     setAddressError("");
     try {
@@ -163,7 +145,6 @@ export default function OrganiserSwiggyPage() {
 
   useEffect(() => {
     if (!connected) return;
-    void loadTools();
     void loadAddresses();
     void loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -495,8 +476,8 @@ export default function OrganiserSwiggyPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Swiggy link"
-        title="Connect Swiggy, import real menus and order through MCP"
-        description="Your organiser account connects directly to the official Swiggy MCP servers with OAuth 2.1 + PKCE. Tokens stay encrypted on the server and never reach the browser."
+        title="Connect Swiggy, import menus and order directly"
+        description="Link your own Swiggy account to import live menus and place and track Swiggy orders. FlexiFest never sees your Swiggy password."
         actions={<Badge tone={connected ? "positive" : "neutral"} dot>{connected ? "Swiggy connected" : "Not connected"}</Badge>}
       />
 
@@ -514,8 +495,8 @@ export default function OrganiserSwiggyPage() {
               {connected ? (
                 <>
                   <p className="text-[12px] leading-relaxed text-ink-600">
-                    Connected{state.meta.swiggy.userName ? ` as ${state.meta.swiggy.userName}` : ""} on {state.meta.swiggy.connectedAt ? new Date(state.meta.swiggy.connectedAt).toLocaleString("en-IN") : "this session"}.
-                    Access tokens refresh automatically.
+                    Connected{state.meta.swiggy.userName ? ` as ${state.meta.swiggy.userName}` : ""} on {state.meta.swiggy.connectedAt ? dateTimeLabel(state.meta.swiggy.connectedAt) : "this session"}.
+                    You can reconnect or disconnect at any time.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <a href="/api/swiggy/connect" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-paper px-3.5 text-[13px] font-medium text-ink hover:bg-sand">
@@ -529,14 +510,11 @@ export default function OrganiserSwiggyPage() {
               ) : (
                 <>
                   <p className="text-[12px] leading-relaxed text-ink-600">
-                    Authorise FlexiFest to call Swiggy MCP on your behalf. The organiser connects directly — there is no separate partner kitchen role.
+                    Connect your own Swiggy account to load saved addresses, import menus and order food directly on Swiggy.
                   </p>
                   <a href="/api/swiggy/connect" className="inline-flex h-10 items-center gap-2 rounded-full border border-orange bg-orange px-4 text-[13.5px] font-medium text-white hover:bg-orange-dark">
                     <Plug className="size-4" /> Connect Swiggy account
                   </a>
-                  <p className="text-[10.5px] leading-relaxed text-muted">
-                    Redirect URI used: <code className="font-mono">{typeof window !== "undefined" ? `${window.location.origin}/api/swiggy/callback` : ""}</code>. For production HTTPS, ask Swiggy Builders Club to allowlist this exact URI.
-                  </p>
                 </>
               )}
             </div>
@@ -546,7 +524,7 @@ export default function OrganiserSwiggyPage() {
             <CardHeader
               eyebrow="Step 2 · Delivery address"
               title="Saved Swiggy addresses"
-              description="Fetched with get_addresses. Menu search, cart, coupons and checkout all use the selected saved address."
+              description="Your saved Swiggy addresses. Menu search, cart, coupons and checkout all use the selected address."
               action={<Button size="sm" variant="secondary" loading={false} disabled={!connected} onClick={() => void loadAddresses()}>Refresh</Button>}
             />
             <div className="space-y-2 px-5 py-4">
@@ -568,8 +546,40 @@ export default function OrganiserSwiggyPage() {
             </div>
           </Card>
 
+        </div>
+
+        <div className="space-y-4">
           <Card>
-            <CardHeader eyebrow="Step 3 · Search & import" title="Find a restaurant on Swiggy" description="Search real restaurants near your address. Import its live menu (with prices) to use as your event kitchen." />
+            <CardHeader
+              eyebrow="Imported kitchens"
+              title={kitchen?.name ?? "No kitchen imported yet"}
+              description="Dishes imported from Swiggy become your kitchen and menu options when creating events."
+              action={<Badge tone={menu.length ? "positive" : "neutral"} dot>{menu.length} dish{menu.length === 1 ? "" : "es"}</Badge>}
+            />
+            {imported && <p className="border-b border-line bg-positive-tint/40 px-5 py-2.5 text-[11.5px] text-ink-600">{imported}</p>}
+            {state.restaurants.length === 0 || menu.length === 0 ? (
+              <EmptyState
+                icon={<Plug className="size-4" />}
+                title="No menu imported yet"
+                description={connected ? "Search for a restaurant on Swiggy, then choose Import menu. You can also order directly from the restaurant without importing." : "Connect your Swiggy account, then search for a restaurant and import its menu."}
+              />
+            ) : (
+              <div className="max-h-[220px] divide-y divide-line overflow-y-auto">
+                {menu.map((m) => (
+                  <div key={m.name} className="flex items-center justify-between gap-2 px-5 py-2.5">
+                    <p className="text-[12.5px] text-ink">{m.name}</p>
+                    <div className="flex items-center gap-2">
+                      {typeof m.price === "number" && <span className="num text-[11.5px] text-ink-600">₹{m.price}</span>}
+                      <Badge tone={m.type === "Veg" ? "positive" : "danger"}>{m.type}</Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader eyebrow="Step 3 · Search & import" title="Find a restaurant on Swiggy" description="Search restaurants near your address. Import a live menu with prices to use as your event kitchen." />
             <form onSubmit={search} className="space-y-3 px-5 py-4">
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-[200px] flex-1">
@@ -606,7 +616,17 @@ export default function OrganiserSwiggyPage() {
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {r.restaurantId && (
-                          <Button size="sm" variant="secondary" onClick={() => { setOrderRestaurant({ id: r.restaurantId!, name: r.name }); setDishes(null); setDishesError(""); setCart(null); }}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setOrderRestaurant({ id: r.restaurantId!, name: r.name });
+                              setDishes(null);
+                              setDishesError("");
+                              setCart(null);
+                              requestAnimationFrame(() => document.getElementById("swiggy-order")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                            }}
+                          >
                             Order on Swiggy
                           </Button>
                         )}
@@ -621,79 +641,19 @@ export default function OrganiserSwiggyPage() {
             </div>
           </Card>
         </div>
-
-        <div className="space-y-4">
-          <Card>
-            <CardHeader
-              eyebrow="Imported kitchens"
-              title={kitchen?.name ?? "No kitchen imported yet"}
-              description="Dishes imported from Swiggy become your kitchen and menu options when creating events."
-              action={<Badge tone={menu.length ? "positive" : "neutral"} dot>{menu.length} dish{menu.length === 1 ? "" : "es"}</Badge>}
-            />
-            {imported && <p className="border-b border-line bg-positive-tint/40 px-5 py-2.5 text-[11.5px] text-ink-600">{imported}</p>}
-            {state.restaurants.length === 0 || menu.length === 0 ? (
-              <EmptyState
-                icon={<Plug className="size-4" />}
-                title="No menu imported yet"
-                description={connected ? "Search for a restaurant on Swiggy, then choose Import menu. You can also order directly from the restaurant without importing." : "Connect your Swiggy account, then search for a restaurant and import its menu."}
-              />
-            ) : (
-              <div className="max-h-[220px] divide-y divide-line overflow-y-auto">
-                {menu.map((m) => (
-                  <div key={m.name} className="flex items-center justify-between gap-2 px-5 py-2.5">
-                    <p className="text-[12.5px] text-ink">{m.name}</p>
-                    <div className="flex items-center gap-2">
-                      {typeof m.price === "number" && <span className="num text-[11.5px] text-ink-600">₹{m.price}</span>}
-                      <Badge tone={m.type === "Veg" ? "positive" : "danger"}>{m.type}</Badge>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card>
-            <CardHeader
-              eyebrow="Step 4 · Live capabilities"
-              title="MCP tools available to this account"
-              description="Discovered from the connected Swiggy server with tools/list. FlexiFest only calls tools that are actually listed."
-              action={
-                <Button size="sm" variant="secondary" loading={toolsLoading} disabled={!connected} onClick={() => void loadTools(true)} icon={<RefreshCw className="size-3.5" />}>
-                  Refresh
-                </Button>
-              }
-            />
-            <div className="px-5 py-4">
-              {!connected ? (
-                <p className="text-[11.5px] text-muted">Connect your Swiggy account to discover its live MCP tools.</p>
-              ) : toolsError ? (
-                <p className="text-[11.5px] text-danger">{toolsError}</p>
-              ) : tools === null ? (
-                <p className="text-[11.5px] text-muted">Loading tools…</p>
-              ) : tools.length === 0 ? (
-                <p className="text-[11.5px] text-muted">The server returned no tools for this account.</p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {tools.map((t) => (
-                    <Badge key={t.name} tone="orange">{t.name}</Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-          </Card>
-        </div>
       </div>
 
+      <div id="swiggy-order" className="scroll-mt-24">
       <Card>
         <CardHeader
-          eyebrow="Step 5 · Real Swiggy ordering (MCP)"
+          eyebrow="Step 4 · Ordering"
           title={orderRestaurant ? `Order from ${orderRestaurant.name}` : "Order food on Swiggy"}
-          description="Live cart, cashback/coupons, payment options, place_food_order and tracking — all executed by the organiser's connected Swiggy account. Real money may be charged by Swiggy."
+          description="Build a live cart, apply coupons, choose a payment option and place or track a Swiggy order on your connected account. Swiggy may charge real money."
           action={orderRestaurant ? <Badge tone="orange">Selected restaurant</Badge> : undefined}
         />
         <div className="space-y-4 px-5 py-4">
           {!connected ? (
-            <p className="text-[11.5px] text-muted">Connect Swiggy above to start a real order.</p>
+            <p className="text-[11.5px] text-muted">Connect Swiggy above to start an order.</p>
           ) : !orderRestaurant ? (
             <p className="text-[11.5px] text-muted">Search a restaurant above and click <span className="font-semibold text-ink">Order on Swiggy</span> to build a cart.</p>
           ) : (
@@ -702,7 +662,7 @@ export default function OrganiserSwiggyPage() {
                 <div className="space-y-3">
                   <form onSubmit={searchDishes} className="flex flex-wrap items-end gap-2">
                     <div className="min-w-[180px] flex-1">
-                      <Field label={`Search dishes at ${orderRestaurant.name}`} hint="Uses search_menu (scoped to this restaurant)">
+                      <Field label={`Search dishes at ${orderRestaurant.name}`} hint="Searches dishes at this restaurant">
                         <Input value={dishQuery} onChange={(e) => setDishQuery(e.target.value)} placeholder="paneer, biryani, thali" />
                       </Field>
                     </div>
@@ -857,7 +817,7 @@ export default function OrganiserSwiggyPage() {
                   {paymentStatus && (
                     <p className="mt-2">
                       Payment status: <span className="num font-semibold text-ink">{paymentStatus.status}</span>
-                      {paymentStatus.terminal ? " (terminal)" : " (not terminal)"}
+                      {paymentStatus.terminal ? " (final)" : " (still updating)"}
                       {paymentStatus.confirmed ? " · confirmed" : ""}
                       {paymentStatus.message ? ` · ${paymentStatus.message}` : ""}
                     </p>
@@ -868,13 +828,14 @@ export default function OrganiserSwiggyPage() {
           )}
         </div>
       </Card>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1fr]">
         <Card>
           <CardHeader
             eyebrow="Order history"
             title="Swiggy orders placed from this account"
-            description="Stored in MongoDB for traceability. Status is taken from Swiggy responses, never guessed."
+            description="Saved to your order history. Status comes from Swiggy responses, never guessed."
             action={<Button size="sm" variant="secondary" disabled={!connected} onClick={() => void loadOrders()}>Refresh</Button>}
           />
           {storedOrders.length === 0 ? (
@@ -885,10 +846,10 @@ export default function OrganiserSwiggyPage() {
                 <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-[11.5px]">
                   <div className="min-w-0">
                     <p className="font-medium text-ink">{o.restaurantName ?? "Swiggy order"} <span className="num text-muted">· {o.swiggyOrderId || "—"}</span></p>
-                    <p className="mt-0.5 text-[10.5px] text-muted">{new Date(o.placedAt).toLocaleString("en-IN")} · {o.items ? `${Array.isArray(o.items) ? o.items.length : 0} item(s)` : ""}</p>
+                    <p className="mt-0.5 text-[10.5px] text-muted">{dateTimeLabel(o.placedAt)}{o.items && Array.isArray(o.items) ? ` · ${o.items.length} ${o.items.length === 1 ? "item" : "items"}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge tone={o.status === "PLACED" ? "positive" : o.status === "PAYMENT_FAILED" ? "danger" : "warn"}>{o.status}</Badge>
+                                                <Badge tone={o.status === "PLACED" ? "positive" : o.status === "PAYMENT_FAILED" ? "danger" : "warn"}>{o.status === "PENDING_PAYMENT" ? "Payment pending" : o.status.replaceAll("_", " ")}</Badge>
                     {o.totalAmount !== null && o.totalAmount !== undefined && <span className="num font-semibold">₹{o.totalAmount}</span>}
                   </div>
                 </div>
@@ -901,7 +862,7 @@ export default function OrganiserSwiggyPage() {
           <CardHeader
             eyebrow="Tracking"
             title="Track active Swiggy orders"
-            description="Calls track_food_order for your connected Swiggy account and shows live status and ETA returned by Swiggy."
+            description="Shows live delivery status and ETA returned by Swiggy for your connected account."
             action={<Button size="sm" variant="secondary" disabled={!connected} onClick={() => void trackOrders()}>Track orders</Button>}
           />
           {tracked.length === 0 ? (
@@ -923,13 +884,12 @@ export default function OrganiserSwiggyPage() {
       </div>
 
       <Card>
-        <CardHeader eyebrow="How it works" title="Swiggy MCP details" />
+        <CardHeader eyebrow="How it works" title="Your Swiggy connection and data" />
         <div className="space-y-2 px-5 py-4 text-[11.5px] leading-relaxed text-ink-600">
-          <p><span className="font-semibold">OAuth 2.1 + PKCE</span> with dynamic client registration. Access and refresh tokens are encrypted with AES-256-GCM in MongoDB, scoped to your organiser account.</p>
-          <p><span className="font-semibold">Tool discovery</span>: tools/list is verified before each call. Unsupported tools are never invoked; the tools badge list above is what Swiggy actually exposed.</p>
-          <p><span className="font-semibold">Ordering tools</span>: get_addresses, search_restaurants, get_restaurant_menu, search_menu, update_food_cart, get_food_cart, flush_food_cart, fetch_food_coupons, apply_food_coupon, get_payment_options, place_food_order, check_payment_status, confirm_order, track_food_order.</p>
-          <p><span className="font-semibold">What is real vs FlexiFest-owned</span>: Swiggy search, menus, cart, coupons, payment options, order placement and tracking are real Swiggy MCP calls made by your account. Event bookings, check-ins, surplus offers, student sandbox checkout and event-bill payments are FlexiFest flows stored in MongoDB, not Swiggy orders.</p>
-          <p className="text-muted">Swiggy MCP is streamable HTTP JSON-RPC. Localhost works without production allowlisting; production needs an allowlisted HTTPS redirect URI from Swiggy Builders Club.</p>
+          <p><span className="font-semibold">Private connection</span>: your Swiggy account is linked securely and used only for your organiser account. Students and other organisers never see it.</p>
+          <p><span className="font-semibold">You stay in control</span>: reconnect or disconnect at any time. Imported restaurant menus stay in your kitchens after you disconnect.</p>
+          <p><span className="font-semibold">What is real vs FlexiFest</span>: Swiggy search, menus, cart, coupons, payment options, order placement and tracking come from Swiggy and use your account. Event bookings, check-ins, surplus offers, student purchases and event-bill payments are FlexiFest records, not Swiggy orders.</p>
+          <p className="text-muted">Swiggy orders may charge real money. Review the cart total and address before you confirm an order.</p>
         </div>
       </Card>
     </div>

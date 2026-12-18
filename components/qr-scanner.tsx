@@ -3,7 +3,7 @@
 import type { IScannerControls } from "@zxing/browser";
 import { Camera, CameraOff, Keyboard } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, Input } from "./ui";
+import { Button, Input } from "@/components/real/ui";
 
 export function QrScanner({
   onDetected,
@@ -106,7 +106,7 @@ export function QrScanner({
           )}
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-white/10 px-3 py-2.5">
-          <p className="text-[11px] text-ivory/55">Simulated check-in scanner</p>
+          <p className="text-[11px] text-ivory/55">Live camera scanner</p>
           {status === "scanning" ? (
             <Button size="sm" variant="secondary" icon={<CameraOff className="size-3.5" />} onClick={stop}>
               Stop camera
@@ -132,7 +132,7 @@ export function QrScanner({
             value={manual}
             onChange={(e) => setManual(e.target.value)}
             placeholder={manualPlaceholder}
-            className="h-9 pl-8 text-[12.5px]"
+            className="h-10 pl-8 text-[16px] sm:h-9 sm:text-[12.5px]"
             aria-label="Manual code entry"
           />
         </div>

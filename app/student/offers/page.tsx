@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Badge, Button, Card, EmptyState } from "@/components/real/ui";
 import { OrderStatusBadge, PageHeader } from "@/components/real/shared";
 import { useReal } from "@/lib/real/store";
-import { clock, countdown, dateLabel, money } from "@/lib/utils";
+import { clock, countdown, dateLabel, dateTimeLabel, money } from "@/lib/utils";
 
 export default function StudentOffersPage() {
   const { state, loading, act, toast, refresh } = useReal();
@@ -56,13 +56,13 @@ export default function StudentOffersPage() {
       <PageHeader
         eyebrow="Campus food marketplace"
         title="Buy a discounted surplus meal"
-        description="Partner kitchens release unused preparation capacity after the event count locks. These meals are separate from your event meal — you reserve one and pay for it yourself."
+        description="Campus kitchens release unused preparation capacity after the event count locks. These meals are separate from your event meal — you reserve one and pay for it yourself."
       />
 
       <div className="flex items-start gap-2.5 rounded-[20px] border border-orange/25 bg-orange-tint/40 px-4 py-3 text-[12px] leading-relaxed text-ink-600">
         <AlertCircle className="mt-0.5 size-4 shrink-0 text-orange-dark" />
         <span>
-          This is a FlexiFest prototype checkout (sandbox). No real money moves. Your payment is recorded separately from the event organiser&apos;s invoice — your organiser is never charged for this order.
+          FlexiFest checkout is currently in test mode. No real money moves. Your payment is recorded separately from the event organiser&apos;s invoice — your organiser is never charged for this order.
         </span>
       </div>
 
@@ -87,7 +87,7 @@ export default function StudentOffersPage() {
               <Card key={offer.id} className="overflow-hidden">
                 <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3.5">
                   <div className="min-w-0">
-                    <p className="real-eyebrow truncate">{restaurant?.name ?? "Partner kitchen"}</p>
+                    <p className="real-eyebrow truncate">{restaurant?.name ?? "Campus kitchen"}</p>
                     <h2 className="mt-1 font-grotesk text-[15px] font-semibold leading-snug text-ink">{offer.title}</h2>
                     <p className="mt-0.5 text-[11px] text-muted">{event ? `${event.name} · ${dateLabel(event.date)}` : ""}</p>
                   </div>
@@ -117,11 +117,11 @@ export default function StudentOffersPage() {
                         Slot reserved{myOrder.reservedUntil ? ` until ${new Date(myOrder.reservedUntil).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}` : ""}. Unpaid reservations release automatically.
                       </p>
                       <Button className="w-full" loading={busyId === myOrder.id} onClick={() => void pay(myOrder.id, "success")} icon={<CheckCircle2 className="size-4" />}>
-                        Pay {money(myOrder.amount)} (sandbox)
+                        Pay {money(myOrder.amount)} (test mode)
                       </Button>
                       <div className="grid grid-cols-2 gap-2">
                         <Button size="sm" variant="secondary" loading={busyId === myOrder.id} onClick={() => void pay(myOrder.id, "fail")}>
-                          Simulate failed payment
+                          Test failed payment
                         </Button>
                         <Button size="sm" variant="ghost" loading={busyId === myOrder.id} onClick={() => void cancel(myOrder.id)}>
                           Cancel reservation
@@ -172,7 +172,7 @@ export default function StudentOffersPage() {
                   <div className="min-w-0">
                     <p className="truncate text-[12.5px] font-semibold text-ink">{offer?.title ?? "Surplus meal"}</p>
                     <p className="num mt-0.5 text-[10.5px] text-muted">
-                      {money(o.amount)} paid by you{o.paymentReference ? ` · ${o.paymentReference}` : ""} · {new Date(o.createdAt).toLocaleString("en-IN")}
+                      {money(o.amount)} paid by you{o.paymentReference ? ` · ${o.paymentReference}` : ""} · {dateTimeLabel(o.createdAt)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

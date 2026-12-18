@@ -245,6 +245,16 @@ try {
   }
   const regCount = await db.collection("events").findOne({ _id: eventId });
   ok("three students registered", regCount?.registeredStudentIds?.length === 3, `registered=${regCount?.registeredStudentIds?.length}`);
+  const stuIdsState = await api("/api/state", { cookie: stuCookie });
+  const stuVisibleEvent = (stuIdsState.json?.state?.events || []).find((e) => e.id === eventId);
+  ok(
+    "student snapshot exposes only their own event membership ids",
+    Array.isArray(stuVisibleEvent?.registeredStudentIds) &&
+      stuVisibleEvent.registeredStudentIds.length === 1 &&
+      stuVisibleEvent.registeredStudentIds[0] === stuUser._id &&
+      (stuVisibleEvent.confirmedStudentIds || []).every((id) => id === stuUser._id),
+    `ids=${JSON.stringify(stuVisibleEvent?.registeredStudentIds)}`,
+  );
   const orgScoped = await api("/api/state", { cookie: orgCookie });
   const orgStudents = orgScoped.json?.state?.students || [];
   ok(
@@ -551,6 +561,12 @@ try {
   });
   const crossOriginJson = await crossOrigin.json().catch(() => ({}));
   ok("cross-origin write request is blocked", crossOrigin.status === 403 && /cross-origin/i.test(crossOriginJson?.message || ""), `status=${crossOrigin.status}`);
+  for (const path of ["/api/auth/logout", "/api/swiggy/disconnect"]) {
+    const res = await fetch(BASE + path, { method: "POST", headers: { Origin: "https://evil.example", Cookie: orgCookie } });
+    ok(`cross-origin POST blocked: ${path}`, res.status === 403, `status=${res.status}`);
+  }
+  const stillSignedIn = await api("/api/state", { cookie: orgCookie });
+  ok("blocked cross-origin logout keeps the session", stillSignedIn.status === 200, `status=${stillSignedIn.status}`);
   const removedInviteAction = await act(orgCookie, "createInvite", { role: "organiser" });
   ok("removed createInvite action is rejected", removedInviteAction.status === 400, removedInviteAction.json?.message);
 
@@ -701,8 +717,57 @@ try {
       await bpage.waitForTimeout(200);
       const overflow = await bpage.evaluate(() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth));
       ok(`no mobile overflow: ${path}`, overflow <= 1, `overflow=${overflow}`);
+      const bottomNav = await bpage.locator('nav[aria-label="Primary navigation"]').isVisible();
+      const hamburgerCount = await bpage.locator('button[aria-label="Open menu"]').count();
+      ok(`mobile app navigation without hamburger: ${path}`, bottomNav && hamburgerCount === 0, `nav=${bottomNav} hamburger=${hamburgerCount}`);
     }
   }
+  await ctx.addCookies([{ name: "ff_session", value: orgCookie.slice("ff_session=".length), domain: "localhost", path: "/" }]);
+  await bpage.goto(BASE + "/organiser", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(200);
+  await bpage.screenshot({ path: "screenshots/mobile-organiser.png", fullPage: true });
+  await bpage.locator('button[aria-label="More pages"]').click();
+  await bpage.waitForTimeout(200);
+  const moreDialog = await bpage.locator('[role="dialog"][aria-label="More pages"]').isVisible();
+  const moreHasSwiggy = (await bpage.locator('[role="dialog"][aria-label="More pages"] a[href="/organiser/swiggy"]').count()) === 1;
+  ok("organiser More sheet opens with extra pages", moreDialog && moreHasSwiggy, `dialog=${moreDialog} swiggy=${moreHasSwiggy}`);
+  await bpage.screenshot({ path: "screenshots/mobile-organiser-more.png" });
+  await bpage.locator('button[aria-label="Close menu"]').click();
+  await bpage.goto(BASE + "/organiser/swiggy", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(250);
+  await bpage.screenshot({ path: "screenshots/mobile-swiggy.png", fullPage: true });
+  await ctx.addCookies([{ name: "ff_session", value: stuCookie.slice("ff_session=".length), domain: "localhost", path: "/" }]);
+  await bpage.goto(BASE + "/student", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(250);
+  await bpage.screenshot({ path: "screenshots/mobile-student.png", fullPage: true });
+  await bpage.goto(BASE + "/student/offers", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(250);
+  await bpage.screenshot({ path: "screenshots/mobile-offers.png", fullPage: true });
+  await ctx.addCookies([{ name: "ff_session", value: orgCookie.slice("ff_session=".length), domain: "localhost", path: "/" }]);
+  await bpage.goto(BASE + `/organiser/events/${eventId}`, { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(250);
+  await bpage.screenshot({ path: "screenshots/mobile-event.png", fullPage: true });
+  await ctx.clearCookies();
+  await bpage.goto(BASE + "/", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(250);
+  for (let y = 0; y < 7500; y += 420) {
+    await bpage.evaluate((v) => window.scrollTo(0, v), y);
+    await bpage.waitForTimeout(110);
+  }
+  await bpage.waitForTimeout(500);
+  await bpage.evaluate(() => window.scrollTo(0, 0));
+  await bpage.waitForTimeout(300);
+  const mobileLandingText = (await bpage.locator("body").innerText()).trim();
+  const mobileLandingFlat = mobileLandingText.toLowerCase().replace(/\s+/g, " ");
+  ok(
+    "mobile landing reveals all sections after scrolling",
+    mobileLandingFlat.includes("four steps") && mobileLandingFlat.includes("connected to") && mobileLandingFlat.includes("ready for your"),
+    `len=${mobileLandingText.length}`,
+  );
+  await bpage.screenshot({ path: "screenshots/mobile-landing.png", fullPage: true });
+  await bpage.goto(BASE + "/login", { waitUntil: "networkidle" });
+  await bpage.waitForTimeout(250);
+  await bpage.screenshot({ path: "screenshots/mobile-login.png", fullPage: true });
   await ctx.clearCookies();
   for (const path of ["/", "/login"]) {
     await bpage.goto(BASE + path, { waitUntil: "networkidle" });
